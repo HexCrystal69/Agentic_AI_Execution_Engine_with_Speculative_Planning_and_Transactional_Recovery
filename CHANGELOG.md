@@ -3,6 +3,24 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.4.0] - 2026-12-20 — Zero-CVE Data Stack, Phase 3 Closure & Phase 4 Speculative Execution / Transactional Recovery
+
+### Security & Container Remediation
+- `infra/postgres/Dockerfile` (`agent-engine-postgres:16-hardened`): replaced Go `gosu` (and symlink) with native C `su-exec 0.3-r0` and flattened into `FROM scratch` — **`0C / 0H / 0M / 0L`** (down from `4C / 33H`).
+- `infra/redis/Dockerfile` (`agent-engine-redis:8-hardened`): migrated to digest-pinned `redis:8-alpine` + Alpine `3.23` `busybox` upgrade — **`0C / 0H / 0M / 0L`** (down from `1C / 11H`).
+- Updated `docker-compose.yml` to build hardened Postgres & Redis images; all 4 runtime containers now report zero CVEs and are healthy.
+
+### Phase 3 Closure
+- Implemented `POST /api/v1/workflows/plan` (RBAC `WORKFLOW_WRITE`, `503` fail-closed when LLM disabled, `PlanRevision` provenance + audit logging).
+- Added approval HMAC-tamper, self-approval, cross-tenant, revocation, and `BudgetManager` lifecycle integration tests (`budgets/manager.py` `96%`, `security/approval.py` `86%`).
+
+### Phase 4 Added
+- Added `ConflictError` (`409`) in `core/errors.py`, plus `StateKV`, `SpeculationBranch`, and `CompensationRecord` models + `exec_mode_phase2` `'speculative'` CHECK (`state/models.py`).
+- Added and roundtrip-verified Alembic migration `p4a000000001_phase4_speculation_and_saga.py` (`28` tables).
+- Implemented `commit/` package (`speculative_state.py`, `occ.py`, `speculation.py`, `coordinator.py`, `compensation.py`, `outbox.py`) and `scheduler/speculative_runtime.py`.
+- Added REST endpoints: `POST /api/v1/executions/emergency-stop`, `GET /branches`, `GET /compensations`, `POST /compensate`, `POST /tasks/{node_id}/reconcile` (`31` live OpenAPI routes).
+- Added unit, Hypothesis property-based, concurrency, and PostgreSQL integration tests (`102 passed`, `88.25%` coverage, Semgrep/Bandit/mypy/Ruff clean) and Phase 4 real-PostgreSQL benchmarks (`benchmarks/phase4_benchmarks.py`, `benchmarks/raw/phase4_speculative.jsonl`).
+
 ## [0.3.0] - 2026-12-20 — Phase 2 Closure & Phase 3 Agentic Intelligence and Zero-Trust Tool Gateway
 
 ### Phase 2 Closure

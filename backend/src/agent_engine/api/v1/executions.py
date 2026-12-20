@@ -6,18 +6,26 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_engine.auth.dependencies import get_db_session, require_permission
 from agent_engine.auth.permissions import PermissionCode
 from agent_engine.auth.security import AuthenticatedPrincipal
+from agent_engine.commit.compensation import SagaCompensationEngine
 from agent_engine.core.config import Settings
+from agent_engine.core.errors import InvalidStateTransitionError
 from agent_engine.core.logging import correlation_id_ctx
 from agent_engine.domain.schemas import ExecutionEventSchema, StrictModel, WorkflowDagSpec
 from agent_engine.domain.states import ExecutionState
 from agent_engine.state.database import utc_now
-from agent_engine.state.models import TaskExecution
+from agent_engine.state.models import (
+    CompensationRecord,
+    SpeculationBranch,
+    TaskAttempt,
+    TaskExecution,
+    WorkflowExecution,
+)
 from agent_engine.state.repositories import (
     SqlAuditRepository,
     SqlExecutionEventRepository,
@@ -34,9 +42,86 @@ router = APIRouter(prefix="/api/v1/executions", tags=["executions"])
 class StartExecutionRequest(StrictModel):
     workflow_id: str = Field(min_length=1, max_length=36)
     workflow_version_id: str | None = Field(default=None, max_length=36)
-    mode: Literal["sequential", "parallel"] = "parallel"
+    mode: Literal["sequential", "parallel", "speculative"] = "parallel"
     root_input: dict[str, Any] = Field(default_factory=dict)
     budget_limit: dict[str, Any] = Field(default_factory=dict)
+
+
+class CompensateExecutionRequest(StrictModel):
+    reason: str = Field(min_length=1, max_length=500)
+
+
+class ReconcileTaskRequest(StrictModel):
+    resolution: Literal["committed", "compensated", "failed"]
+    note: str = Field(default="", max_length=500)
+
+
+@router.post("/emergency-stop")
+async def emergency_stop(
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.TENANT_ADMIN)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    """Immediately cancel all active executions and speculative branches for the tenant."""
+    now = utc_now()
+    active_states = [
+        ExecutionState.PENDING.value,
+        ExecutionState.READY.value,
+        ExecutionState.RUNNING.value,
+        ExecutionState.SPECULATIVE.value,
+    ]
+    exec_res = await session.execute(
+        update(WorkflowExecution)
+        .where(
+            WorkflowExecution.tenant_id == principal.tenant_id,
+            WorkflowExecution.status.in_(active_states),
+        )
+        .values(
+            cancel_requested=True,
+            status=ExecutionState.CANCELLED.value,
+            finished_at=now,
+        )
+        .returning(WorkflowExecution.id)
+    )
+    cancelled_exec_ids = list(exec_res.scalars().all())
+    spec_res = await session.execute(
+        update(SpeculationBranch)
+        .where(
+            SpeculationBranch.tenant_id == principal.tenant_id,
+            SpeculationBranch.outcome == "active",
+        )
+        .values(state=ExecutionState.CANCELLED.value, outcome="cancelled", resolved_at=now)
+        .returning(SpeculationBranch.attempt_id)
+    )
+    attempt_ids = [a for a in spec_res.scalars().all() if a is not None]
+    if attempt_ids:
+        await session.execute(
+            update(TaskAttempt)
+            .where(
+                TaskAttempt.tenant_id == principal.tenant_id,
+                TaskAttempt.id.in_(attempt_ids),
+                TaskAttempt.state.in_(active_states),
+            )
+            .values(state=ExecutionState.CANCELLED.value, finished_at=now)
+        )
+    await SqlAuditRepository(session).record(
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="execution.emergency_stop",
+        resource_type="tenant",
+        resource_id=principal.tenant_id,
+        decision="allow",
+        correlation_id=correlation_id_ctx.get(),
+        details={
+            "cancelled_executions": len(cancelled_exec_ids),
+            "cancelled_speculative_branches": len(attempt_ids),
+        },
+    )
+    await session.commit()
+    return {
+        "cancelled_executions": len(cancelled_exec_ids),
+        "cancelled_speculative_branches": len(attempt_ids),
+    }
 
 
 @router.post("", status_code=201)
@@ -376,5 +461,155 @@ async def retry_task(
         decision="allow",
         correlation_id=correlation_id_ctx.get(),
     )
+    await session.commit()
+    return {"execution_id": execution_id, "node_id": node_id, "state": task.state}
+
+
+@router.get("/{execution_id}/branches")
+async def list_speculation_branches(
+    execution_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_READ)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    ex = await SqlExecutionRepository(session).get_execution(
+        tenant_id=principal.tenant_id, execution_id=execution_id
+    )
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Execution not found.")
+    rows = (
+        (
+            await session.execute(
+                select(SpeculationBranch)
+                .where(
+                    SpeculationBranch.tenant_id == principal.tenant_id,
+                    SpeculationBranch.execution_id == execution_id,
+                )
+                .order_by(SpeculationBranch.created_at.asc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "execution_id": execution_id,
+        "items": [
+            {
+                "id": b.id,
+                "spec_group_id": b.spec_group_id,
+                "branch_id": b.branch_id,
+                "node_id": b.node_id,
+                "attempt_id": b.attempt_id,
+                "confidence": b.confidence,
+                "estimated_cost": b.estimated_cost,
+                "actual_cost": b.actual_cost,
+                "state": b.state,
+                "outcome": b.outcome,
+            }
+            for b in rows
+        ],
+    }
+
+
+@router.get("/{execution_id}/compensations")
+async def list_compensations(
+    execution_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_READ)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    ex = await SqlExecutionRepository(session).get_execution(
+        tenant_id=principal.tenant_id, execution_id=execution_id
+    )
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Execution not found.")
+    rows = (
+        (
+            await session.execute(
+                select(CompensationRecord)
+                .where(
+                    CompensationRecord.tenant_id == principal.tenant_id,
+                    CompensationRecord.execution_id == execution_id,
+                )
+                .order_by(CompensationRecord.commit_seq.desc())
+            )
+        )
+        .scalars()
+        .all()
+    )
+    return {
+        "execution_id": execution_id,
+        "items": [
+            {
+                "id": c.id,
+                "node_id": c.node_id,
+                "commit_seq": c.commit_seq,
+                "side_effect_class": c.side_effect_class,
+                "compensation_action": c.compensation_action,
+                "status": c.status,
+                "attempts": c.attempts,
+                "reconciled_by": c.reconciled_by,
+            }
+            for c in rows
+        ],
+    }
+
+
+@router.post("/{execution_id}/compensate")
+async def trigger_compensation(
+    execution_id: str,
+    payload: CompensateExecutionRequest,
+    principal: AuthenticatedPrincipal = Depends(
+        require_permission(PermissionCode.EXECUTION_CANCEL)
+    ),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    ex = await SqlExecutionRepository(session).get_execution(
+        tenant_id=principal.tenant_id, execution_id=execution_id
+    )
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Execution not found.")
+    engine = SagaCompensationEngine(session)
+    # Without external handler registry wired, non-irreversible effects move safely to UNCERTAIN.
+    summary = await engine.compensate_execution(
+        tenant_id=principal.tenant_id,
+        execution_id=execution_id,
+        handlers={},
+        reason=payload.reason,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        correlation_id=correlation_id_ctx.get() or "saga",
+    )
+    await session.commit()
+    return {
+        "execution_id": execution_id,
+        "compensated": list(summary.compensated),
+        "uncertain": list(summary.uncertain),
+        "skipped": list(summary.skipped),
+    }
+
+
+@router.post("/{execution_id}/tasks/{node_id}/reconcile")
+async def reconcile_task(
+    execution_id: str,
+    node_id: str,
+    payload: ReconcileTaskRequest,
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.APPROVAL_DECIDE)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    engine = SagaCompensationEngine(session)
+    try:
+        task = await engine.reconcile_uncertain(
+            tenant_id=principal.tenant_id,
+            execution_id=execution_id,
+            node_id=node_id,
+            resolution=payload.resolution,
+            actor_id=principal.user_id,
+            actor_role=principal.role,
+            note=payload.note,
+            correlation_id=correlation_id_ctx.get() or "reconcile",
+        )
+    except LookupError as exc:
+        raise HTTPException(status_code=404, detail="Task not found.") from exc
+    except InvalidStateTransitionError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     await session.commit()
     return {"execution_id": execution_id, "node_id": node_id, "state": task.state}

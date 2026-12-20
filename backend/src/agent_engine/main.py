@@ -250,6 +250,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_engine = None
     app.state.session_factory = None
     app.state.redis_client = None
+    app.state.llm_provider = None
     registry = ZeroTrustToolRegistry()
     register_builtin_tools(registry)
     app.state.tool_registry = registry

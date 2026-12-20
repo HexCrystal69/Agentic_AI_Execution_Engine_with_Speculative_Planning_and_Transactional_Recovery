@@ -388,6 +388,8 @@ class SqlTaskAttemptRepository:
         attempt_no: int,
         idempotency_key: str,
         is_speculative: bool = False,
+        spec_group_id: str | None = None,
+        branch_id: str | None = None,
     ) -> TaskAttempt:
         existing = (
             await self._session.execute(
@@ -405,6 +407,8 @@ class SqlTaskAttemptRepository:
             attempt_no=attempt_no,
             state=ExecutionState.READY.value,
             is_speculative=is_speculative,
+            spec_group_id=spec_group_id,
+            branch_id=branch_id,
             idempotency_key=idempotency_key,
         )
         self._session.add(attempt)

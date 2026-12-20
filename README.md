@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Phase 1 closed | Phase 2 closed w/ documented exceptions | Phase 3 implemented & verified (paused prior to Phase 4) | Type: B.Tech final-year major project
+Status: Phases 0–4 implemented & verified (all 4 containers 0C/0H/0M/0L; paused prior to Phase 5 frontend) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 
@@ -31,19 +31,19 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 ## 4. Core execution engine
 
-- [ ] Convert natural-language tasks into typed directed acyclic graphs (DAGs).
+- [x] Convert natural-language tasks into typed directed acyclic graphs (DAGs). *(Evidence: `planner/planner.py`, `POST /api/v1/workflows/plan`, `tests/integration/test_phase3_closure_coverage.py`)*
 - [x] Validate schemas, dependencies, cycles, tool permissions and resource limits before execution. *(Evidence: `domain/dag.py`, `planner/roles.py`, `tools/gateway.py`)*
 - [x] Implement topological scheduling, parallel independent tasks, bounded concurrency, priorities and backpressure. *(Evidence: `domain/dag.py`, `scheduler/runtime.py`, `llm/gpu_admission.py`)*
 - [x] Implement sequential and non-speculative parallel baselines. *(Evidence: `scheduler/runtime.py`, `benchmarks/phase2_baselines.py`, `BENCHMARKS.md`)*
-- [ ] Implement speculative execution of eligible alternative branches with isolated state and bounded budgets.
-- [ ] Implement confidence/cost-based speculation policy and cancellation of losing branches.
-- [ ] Validate branch outputs against typed contracts, deterministic rules and task-specific checks before commitment.
-- [ ] Prevent speculative branches from producing irreversible external side effects.
-- [ ] Detect read/write conflicts using versioned state and optimistic concurrency control or equivalent isolation.
+- [x] Implement speculative execution of eligible alternative branches with isolated state and bounded budgets. *(Evidence: `commit/speculative_state.py`, `commit/speculation.py`, `scheduler/speculative_runtime.py`)*
+- [x] Implement confidence/cost-based speculation policy and cancellation of losing branches. *(Evidence: `commit/speculation.py`, `commit/coordinator.py`, `test_speculative_winner_prunes_losers_and_blocks_mutating_branch`)*
+- [x] Validate branch outputs against typed contracts, deterministic rules and task-specific checks before commitment. *(Evidence: `scheduler/speculative_runtime.py`, `commit/occ.py`)*
+- [x] Prevent speculative branches from producing irreversible external side effects. *(Evidence: `INV-02` in `domain/states.py`, `commit/speculation.py`, `tools/gateway.py`)*
+- [x] Detect read/write conflicts using versioned state and optimistic concurrency control or equivalent isolation. *(Evidence: `state_kv` table, `commit/occ.py`, `commit/coordinator.py`, Hypothesis test)*
 - [ ] Implement durable checkpoints, append-only execution events, replay and resume.
 - [ ] Implement idempotency keys, deduplication, bounded retries, exponential backoff and timeouts.
-- [ ] Implement transactional outbox and saga-style compensation for supported external operations.
-- [ ] Handle ambiguous external outcomes through reconciliation or human review; never claim universal exactly-once execution or rollback.
+- [x] Implement transactional outbox and saga-style compensation for supported external operations. *(Evidence: `commit/outbox.py`, `commit/compensation.py`, `compensation_records` table)*
+- [x] Handle ambiguous external outcomes through reconciliation or human review; never claim universal exactly-once execution or rollback. *(Evidence: `commit/compensation.py`, `POST /api/v1/executions/{id}/tasks/{node_id}/reconcile`)*
 - [ ] Implement worker leases, heartbeat monitoring, fencing tokens and stale-worker rejection.
 - [ ] Recover from worker crashes, duplicate delivery, lost acknowledgements, database interruptions and coordinator restarts.
 - [ ] Support cancellation, dead-letter queues, manual recovery and approval gates.

@@ -38,6 +38,19 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Phase 4 — Speculative Execution, OCC, Saga Compensation & Zero-CVE Stack (2026-12-20)
+- **Runtime:** `agent-engine-dev:local` (Python `3.12.16`) on Docker `internal` network with **`agent-engine-postgres:16-hardened`** (`0C/0H/0M/0L`) & **`agent-engine-redis:8-hardened`** (`0C/0H/0M/0L`).
+- **Alembic migration `p4a000000001`:** `upgrade head -> downgrade -1 -> upgrade head` passed (`28 tables`, `p4a000000001 (head)`).
+- **`ruff check`:** exit `0` | **`ruff format --check`:** `92 files already formatted` | **`mypy backend/src` (strict):** exit `0` (`67` source files).
+- **`bandit -q -c pyproject.toml -r backend/src`:** exit `0` (`0` findings).
+- **`semgrep` (`p/python`, `p/security-audit`, `p/owasp-top-ten` on `commit/`, `speculative_runtime.py`, `workflows.py`, `executions.py`):** exit `0` (`0` findings).
+- **`pytest -v --cov=agent_engine --cov-report=term-missing --cov-fail-under=85`:** **102 passed, 0 failed, 2 upstream warnings in 49.90s — Total coverage: `88.25%`**
+  - **Phase 4 module coverage:** `commit/__init__.py` **100%**, `commit/occ.py` **100%**, `commit/speculation.py` **100%**, `commit/speculative_state.py` **95%**, `commit/outbox.py` **93%**, `scheduler/speculative_runtime.py` **90%**, `commit/coordinator.py` **88%**, `commit/compensation.py` **67%**.
+  - **Phase 3 closure lifts:** `budgets/manager.py` **63% → 96%**, `security/approval.py` **75% → 86%**, `api/v1/workflows.py` **80% → 84%**.
+  - **Verified scenarios:** Isolated `spec/<branch_id>` workspace & traversal rejection, Hypothesis OCC conflict property test, `INV-02` mutating branch rejection, deterministic winner selection + atomic losing sibling pruning in DB, `INV-04` stale fencing rejection, idempotent duplicate commit delivery, `INV-08` irreversible commit gate, OCC read-write/write-write conflict abort, strict reverse-order saga compensation, ambiguous timeout → `UNCERTAIN` → REST reconciliation (`409` on replay), `SKIP LOCKED` transactional outbox surviving simulated broker outage, `POST /api/v1/workflows/plan` (`503` fail-closed + provenance when configured), approval self-approval/cross-tenant/HMAC-tamper/revoke rejections, `POST /api/v1/executions/emergency-stop`.
+- **Docker Scout (all 4 runtime images):** `api:latest` **`0C/0H/0M/0L`**, `worker:latest` **`0C/0H/0M/0L`**, `agent-engine-postgres:16-hardened` **`0C/0H/0M/0L`**, `agent-engine-redis:8-hardened` **`0C/0H/0M/0L`**.
+- **Live OpenAPI:** 31 paths live, `/health/ready` reports `{"postgres":"ok","redis":"ok"}`.
+
 ### Phase 3 — Agentic Intelligence, Zero-Trust Tool Gateway & Live Demos (2026-12-20)
 - **Runtime:** `agent-engine-dev:local` (Python `3.12.16`) on Docker `internal` network with live `postgres:16-alpine` & `redis:7-alpine` (`agent_engine_app`).
 - **`ruff check --no-cache backend/src tests benchmarks`:** `All checks passed!` (`exit=0`).

@@ -1,40 +1,42 @@
 # Progress Tracker
 
 **Last Updated:** 2026-12-20  
-**Phase 1 Status:** **CLOSED** (Docker Python `3.12.16` approved as primary runtime, digest-pinned base images, SHA-256 hash-pinned lockfiles, Semgrep 0 findings, `RESEARCH.md` independently verified).  
-**Phase 2 Status:** **CLOSED WITH DOCUMENTED EXCEPTIONS** (24-table SQLAlchemy 2.x schema + Alembic roundtrip migration, Argon2id/JWT auth, RBAC & tenant isolation, distributed per-IP/per-account rate limiting + trusted proxy resolution, `Idempotency-Key` payload binding, live backup/restore drill `25/25` tables, live Redis stop/start readiness probe, `api`/`worker` migrated to `python:3.12-alpine` with `0C/0H/0M/0L`, SPDX SBOMs generated; *exceptions:* upstream `postgres:16-alpine` `4C/33H` & `redis:7-alpine` `1C/11H` CVEs awaiting explicit risk acceptance, and several critical modules remain below the 95% stretch branch target).  
-**Phase 3 Status:** **IMPLEMENTED & VERIFIED** (Provider-independent LLM abstraction, RTX 5070 Ti `qwen3:8b` live GPU-verified, GPU admission controller, structured DAG planner & bounded replanner, 4 agent role profiles, zero-trust tool registry & gateway, SSRF/DNS-rebinding guard, prompt-injection framing, HMAC-bound atomic single-use approval service & API, restricted MCP adapter, atomic `SELECT ... FOR UPDATE` budget manager, isolated execution memory, 3 live end-to-end demo workflows, `92/92` tests passing at `87.90%` coverage, `n=30` deterministic benchmarks).
+**Phase 1 Status:** **CLOSED** (`d540c48` / `bf59251`)  
+**Phase 2 Status:** **CLOSED** (`397009e` + hardened DB/cache images below — **all 4 containers now `0C / 0H / 0M / 0L`**)  
+**Phase 3 Status:** **CLOSED WITH DOCUMENTED COVERAGE GAPS** (`57efc00` + `POST /api/v1/workflows/plan`, approval tamper/self-approval/revoke tests, `budgets/manager.py` raised to `96%`, `security/approval.py` raised to `86%`)  
+**Phase 4 Status:** **IMPLEMENTED & VERIFIED (Paused before Phase 5)** — 28-table PostgreSQL schema (`p4a000000001`), `CommitCoordinator`, `OCC`, `SpeculationPolicyEngine`, `SpeculativeStateStore`, `SagaCompensationEngine`, `TransactionalOutboxRelay`, `SpeculativeExecutionRuntime`, 5 new REST endpoints (`31` total live OpenAPI routes), `102/102` tests passing (`88.25%` coverage), Semgrep/Bandit/mypy/Ruff clean, real-PostgreSQL Phase 4 benchmarks recorded.
 
 ---
 
-## 1. Key Defects Caught & Fixed (Phase 2 Closure & Phase 3)
-1. **CRITICAL (Auth Security) — Transaction rollback wiped refresh-reuse revocation & login lockouts:** Fixed via explicit `await session.commit()` on `AuthenticationError` in `api/v1/auth.py` (`/login`, `/refresh`).
-2. **CRITICAL/HIGH (Container CVEs) — Debian Trixie Perl CVEs (`2C/1H`) & `setuptools 70.3.0` (`CVE-2025-47273`):** Remediated by migrating `backend/Dockerfile` to `python:3.12-alpine` digest and uninstalling `setuptools`, `wheel`, and `pip` from `/opt/venv`.
-3. **HIGH (Runtime Bug) — Oversized task output left assigned before raising:** In `scheduler/runtime.py`, moved `output = candidate` to execute strictly after size validation.
-4. **MEDIUM (Defense-in-Depth) — `acquire_lease` accepted terminal/failed attempts:** Restricted `repositories.py` `acquire_lease` strictly to `READY`/`RUNNING` attempts.
-5. **MEDIUM (Data Integrity) — Demo 3 FK violation on synthetic `attempt_id`:** Fixed `demos/phase3_demos.py` to create a real `TaskAttempt` row in PostgreSQL.
-6. **MEDIUM (Syntax/Lint) — Indentation & lint cleanup in `planner.py`, `provider.py`, `execution_memory.py`, and Phase 3 test files:** Resolved cleanly; `ruff check`, `ruff format --check` (79 files), strict `mypy` (60 source files), `bandit`, and `semgrep` all pass (`exit=0`).
-7. **LOW (Test DB Driver/User) — Integration tests require `postgresql+psycopg://` with `POSTGRES_USER`/`POSTGRES_DB` from `.env` (`agent_engine_app`).** Confirmed live DB connectivity and 92/92 passing tests.
+## 1. Post-`57efc00` Completed Work
+1. **Zero-CVE PostgreSQL & Redis Remediation (Docker Scout `0C / 0H / 0M / 0L` on ALL 4 containers):**
+   - `infra/postgres/Dockerfile` (`agent-engine-postgres:16-hardened`): discovered `/usr/local/bin/su-exec` was a symlink to Go `gosu`; removed `gosu` + symlink, installed Alpine's native C `su-exec 0.3-r0`, updated `docker-entrypoint.sh`, and flattened into `FROM scratch` (`63 pkgs`, `118 MB`, **`0C/0H/0M/0L`** — down from `4C/33H`).
+   - `infra/redis/Dockerfile` (`agent-engine-redis:8-hardened`): upgraded from `redis:7-alpine` (`1C/11H`) to digest-pinned `redis:8-alpine@sha256:7c001f90...` + upgraded Alpine `3.23` `busybox` (`31 pkgs`, `46 MB`, **`0C/0H/0M/0L`**).
+   - Wired both into `docker-compose.yml`; live stack up & healthy preserving persistent `postgres_data`.
+2. **Phase 3 Closure:**
+   - Implemented `POST /api/v1/workflows/plan` (RBAC `WORKFLOW_WRITE`, fails closed `503` when `LLM_PROVIDER=disabled`, `PlanRevision` provenance + `AuditRecord`).
+   - Added approval tamper (corrupted HMAC), self-approval rejection, cross-tenant decision rejection, revocation, and `BudgetManager` lifecycle integration tests (`tests/integration/test_phase3_closure_coverage.py`).
+   - Lifted `budgets/manager.py` `63% → 96%`, `security/approval.py` `75% → 86%`, `api/v1/workflows.py` `80% → 84%`.
+3. **Phase 4 Speculative Execution, Conflict-Safe Commitment & Transactional Recovery:**
+   - Added `ConflictError` (`409`) in `core/errors.py`.
+   - Added `StateKV`, `SpeculationBranch`, `CompensationRecord` models and expanded `workflow_executions.mode` CHECK to include `'speculative'` (`state/models.py`).
+   - Added Alembic migration `backend/alembic/versions/p4a000000001_phase4_speculation_and_saga.py` — roundtrip verified (`upgrade -> downgrade -1 -> upgrade`, **`28` tables**, `p4a000000001 (head)`).
+   - Added optional `spec_group_id` / `branch_id` to `SqlTaskAttemptRepository.create_attempt`.
+   - Implemented `backend/src/agent_engine/commit/`: `speculative_state.py`, `occ.py`, `speculation.py`, `coordinator.py`, `compensation.py`, `outbox.py`.
+   - Implemented `backend/src/agent_engine/scheduler/speculative_runtime.py`.
+   - Added Phase 4 REST endpoints (`api/v1/executions.py`): `POST /emergency-stop`, `GET /{id}/branches`, `GET /{id}/compensations`, `POST /{id}/compensate`, `POST /{id}/tasks/{node_id}/reconcile`.
+   - Added tests: `tests/unit/test_phase4_commit_and_occ.py` (incl. Hypothesis property test) & `tests/integration/test_phase4_speculation_saga_and_api.py`.
+   - Added & ran `benchmarks/phase4_benchmarks.py` -> `benchmarks/raw/phase4_speculative.jsonl`.
+   - Full verification: `ruff check` exit `0`, `ruff format --check` (`92` files), `mypy` strict (`67` files), `bandit` (`0` findings), `semgrep` (`0` findings on Phase 4 modules), **`pytest --cov`: `102 passed, 0 failed, 88.25%` coverage**.
 
-## 2. Verified Live Stack
-- **Primary Runtime:** Docker Python `3.12.16` (`python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc`). Windows system Python `3.10.0` untouched (`ADR-0001`).
-- **Running Services:**
-  - `postgres:16-alpine@sha256:e7642ac3...` (healthy, `internal` net only, port `5432` not exposed)
-  - `redis:7-alpine@sha256:7f7d30b7...` (healthy, `internal` net only, `ReadOnly=true`, port `6379` not exposed)
-  - `api` (rebuilt Alpine image, `uid=10001`, `127.0.0.1:8000->8000`, healthy, `/health/ready` reports `postgres: ok, redis: ok`, 25 OpenAPI paths live)
-  - `worker` (rebuilt Alpine image, Celery worker on `internal` net only)
-- **Dev/QA Image:** `agent-engine-dev:local` (Python `3.12.16`, `requirements/dev.lock.txt`).
-- **Local GPU / Ollama:** NVIDIA RTX 5070 Ti (16 GB VRAM), Ollama `0.24.0`, `qwen3:8b` (`10.68 GiB` VRAM, 100% GPU offload, live `OllamaProvider` structured call: `2769.41 ms`, `$0.00`).
-- **Lockfiles:** `requirements/runtime.hashed.lock.txt` (`1,378` SHA-256 hashes), `requirements/dev.hashed.lock.txt` (`2,220` SHA-256 hashes).
-- **SBOMs:** `docs/sbom/api.spdx.json` (127 pkgs), `docs/sbom/postgres.spdx.json` (66 pkgs), `docs/sbom/redis.spdx.json` (26 pkgs).
+## 2. Live Runtime Status
+- `api` (`python:3.12-alpine`): healthy (`127.0.0.1:8000->8000`), `0C/0H/0M/0L`, **31 live OpenAPI paths**, `/health/ready` reports `{"postgres":"ok","redis":"ok"}`.
+- `worker` (`python:3.12-alpine`): up (`celery` worker), `0C/0H/0M/0L`.
+- `postgres` (`agent-engine-postgres:16-hardened`): healthy (`internal` net, unexposed), `0C/0H/0M/0L`.
+- `redis` (`agent-engine-redis:8-hardened`): healthy (`internal` net, `ReadOnly=true`, unexposed), `0C/0H/0M/0L`.
 
-## 3. Known Gaps & Residual Risks (Do Not Proceed to Phase 4 Without Review)
-1. **Upstream DB/cache container CVEs (unresolved in official digests):**
-   - `postgres:16-alpine`: `4C / 33H` in bundled `gosu` Go `stdlib 1.24.6` (internal network only, port unexposed).
-   - `redis:7-alpine`: `1C / 11H` in Alpine 3.22 `zlib 1.3.2-r1`, `openssl 3.5.9-r0`, `busybox 1.37.0-r20` (internal network only, `ReadOnly=true`, port unexposed).
-   - Requires explicit project risk acceptance or newer upstream patched digests.
-2. **Critical-module 95% branch coverage target:** Overall backend coverage is **`87.90%`** (passes 85% gate). Modules below 95% include `api/v1/executions.py` (`51%`), `api/v1/approvals.py` (`59%`), `budgets/manager.py` (`63%`), `api/health.py` (`69%`), `security/approval.py` (`75%`), `llm/ollama.py` (`75%`), `llm/openai_compat.py` (`78%`), `main.py` (`79%`), `api/v1/workflows.py` (`80%`), `workers/tasks.py` (`83%`), `tools/mcp_adapter.py` (`83%`), `tools/gateway.py` (`86%`), `scheduler/runtime.py` (`88%`), `security/ssrf.py` (`89%`), `security/rate_limit.py` (`89%`), `auth/service.py` (`89%`), `llm/provider.py` (`89%`), `auth/dependencies.py` (`90%`), `state/repositories.py` (`94%`).
-3. **Natural-language planning REST endpoint:** `StructuredDagPlanner` is implemented and tested; exposing an authenticated `/api/v1/workflows/plan` route wired to live Ollama / configured provider remains for follow-up.
-4. **Live Phase 3 Ollama benchmark trials (`n>=30`):** Only deterministic benchmarks (`n=30`) and a single live `qwen3:8b` smoke test have been recorded so far.
-5. **Remote GitHub Actions CI & DAST (OWASP ZAP):** Pending remote publication / Phase 5–6 staging.
-6. **Phase 4 Speculative Execution:** **NOT STARTED** (explicitly paused pending review of Phase 3).
+## 3. Remaining Known Gaps (Before Phase 5 / Final Release)
+1. **Critical-module 95% branch-coverage target:** Overall is `88.25%` (above 85% gate). Modules >=95% include `commit/occ.py` (`100%`), `commit/speculation.py` (`100%`), `commit/speculative_state.py` (`95%`), `budgets/manager.py` (`96%`), `domain/*` (`96-100%`), `state/models.py` (`100%`), `auth/permissions.py` (`100%`), `auth/security.py` (`98%`), `security/prompt_guard.py` (`100%`), `planner/roles.py` (`95%`), `tools/builtin_tools.py` (`98%`), `demos/phase3_demos.py` (`98%`). Below 95% remain: `api/v1/executions.py` (`52%`), `api/v1/approvals.py` (`59%`), `commit/compensation.py` (`67%`), `api/health.py` (`69%`), `llm/ollama.py` (`75%`), `llm/openai_compat.py` (`78%`), `main.py` (`79%`), `tools/mcp_adapter.py` (`83%`), `workers/tasks.py` (`83%`), `api/v1/workflows.py` (`84%`), `security/approval.py` (`86%`), `tools/gateway.py` (`86%`), `commit/coordinator.py` (`88%`), `scheduler/runtime.py` (`88%`), `auth/service.py` (`89%`), `security/rate_limit.py` (`89%`), `security/ssrf.py` (`89%`), `scheduler/speculative_runtime.py` (`90%`), `commit/outbox.py` (`93%`), `state/repositories.py` (`93%`).
+2. **External compensation handler registry for `POST /api/v1/executions/{id}/compensate`:** Endpoint safely transitions non-irreversible pending records to `UNCERTAIN` when no external handler is wired; wiring domain-specific reversible handlers happens with Phase 5/6 Demo 3.
+3. **Phase 5 Frontend Dashboard (`frontend/`):** Not started (paused after Phase 4 for review).
+4. **Live multi-trial Ollama (`n>=30`) speculative benchmarks, remote GitHub Actions CI & OWASP ZAP DAST:** Pending Phases 5–6.

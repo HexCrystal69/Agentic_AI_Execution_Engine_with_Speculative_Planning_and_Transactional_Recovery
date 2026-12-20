@@ -8,7 +8,10 @@
 
 services:
   postgres:
-    image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+    build:
+      context: infra/postgres
+      dockerfile: Dockerfile
+    image: agent-engine-postgres:16-hardened
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-agent_engine}
@@ -41,7 +44,10 @@ services:
           pids: 256
 
   redis:
-    image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    build:
+      context: infra/redis
+      dockerfile: Dockerfile
+    image: agent-engine-redis:8-hardened
     restart: unless-stopped
     command: >
       sh -c 'redis-server --requirepass "$REDIS_PASSWORD" --appendonly no --maxmemory 512mb --maxmemory-policy volatile-lru'

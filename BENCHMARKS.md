@@ -1,11 +1,26 @@
 # Benchmark Methodology & Results
 
 **Project:** Agentic AI Execution Engine with Speculative Planning and Transactional Recovery  
-**Last Updated:** 2026-12-20 (Phase 2 Baselines + Phase 3 `n=30` Deterministic Benchmarks & Live Ollama Smoke Test)
+**Last Updated:** 2026-12-20 (Phase 2 Baselines + Phase 3 `n=30` Deterministic + Phase 4 Speculative Real-PG Benchmarks)
 
 ---
 
-## 1. Phase 3 Deterministic Benchmarks (`n=30`, 5 Warm-Up Runs)
+## 1. Phase 4 Speculative Execution & OCC Benchmarks (Real PostgreSQL 16)
+
+- **Command:** `BENCHMARK_TRIALS=10 python benchmarks/phase4_benchmarks.py` (inside `agent-engine-dev:local` connected to `agent-engine-postgres:16-hardened`)
+- **Raw Output File:** `benchmarks/raw/phase4_speculative.jsonl`
+
+| Benchmark | Trials | Mean (ms) | Median (ms) | p95 (ms) | Extra Metrics |
+|---|---:|---:|---:|---:|---|
+| `occ_conflict_check_4key` | 50 | 0.0022 | 0.0021 | 0.0031 | Pure Python OCC check |
+| `sequential_fallback_40_plus_60ms` | 10 | 100.5131 | 100.4963 | 100.6923 | Non-speculative sleep baseline (no DB tx) |
+| `speculative_parallel_pg_commit` | 10 | 224.2775 | 185.6073 | 442.3782 | `speculation_success_rate=1.0`, `mean_wasted_cost=4.0` (includes full PG attempt/lease/branch/OCC/outbox commit!) |
+
+> **Honest Trade-Off Finding:** For very short `40–60 ms` simulated tasks, durable PostgreSQL lease/branch/OCC commit transaction overhead (~120 ms) **exceeds** the `40 ms` saved by executing branches in parallel. Speculative execution produces net latency wins when branch execution latency significantly exceeds control-plane commit overhead (e.g., `1–5 s` local LLM inference or slow external APIs).
+
+---
+
+## 2. Phase 3 Deterministic Benchmarks (`n=30`, 5 Warm-Up Runs)
 
 - **Command:** `python benchmarks/phase3_benchmarks.py` (inside `agent-engine-dev:local`, Python `3.12.16`)
 - **Raw Output File:** `benchmarks/raw/phase3_deterministic.jsonl`

@@ -52,3 +52,10 @@ class PolicyViolationError(EngineError):
 
     code = "POLICY_VIOLATION"
     status_code = 403
+
+
+class ConflictError(EngineError):
+    """Raised on OCC version mismatch, stale fencing token, or concurrent state conflict."""
+
+    code = "CONFLICT"
+    status_code = 409

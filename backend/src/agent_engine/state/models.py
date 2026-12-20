@@ -308,7 +308,7 @@ class WorkflowExecution(Base):
 
     __table_args__ = (
         UniqueConstraint("tenant_id", "idempotency_key", name="exec_tenant_idempotency"),
-        CheckConstraint("mode IN ('sequential','parallel')", name="exec_mode_phase2"),
+        CheckConstraint("mode IN ('sequential','parallel','speculative')", name="exec_mode_phase2"),
         CheckConstraint(f"status IN {_EXEC_STATE_CHECK}", name="exec_status_valid"),
         Index("ix_executions_tenant_status", "tenant_id", "status", "created_at"),
     )
@@ -661,3 +661,130 @@ class AuditRecord(Base):
     )
 
     __table_args__ = (Index("ix_audit_tenant_created", "tenant_id", "created_at"),)
+
+
+class StateKV(Base):
+    """Versioned execution key-value store for Optimistic Concurrency Control (OCC)."""
+
+    __tablename__ = "state_kv"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
+    execution_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), nullable=False
+    )
+    key: Mapped[str] = mapped_column(String(160), nullable=False)
+    value_json: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_by_attempt_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    __table_args__ = (
+        UniqueConstraint("execution_id", "key", name="state_kv_exec_key_unique"),
+        CheckConstraint("version >= 1", name="state_kv_version_positive"),
+        Index("ix_state_kv_tenant_exec", "tenant_id", "execution_id"),
+    )
+
+
+class SpeculationBranch(Base):
+    """Tracks speculative branch admission, cost, read/write sets, and winner outcome."""
+
+    __tablename__ = "speculation_branches"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
+    execution_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), nullable=False
+    )
+    spec_group_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    branch_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    node_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    attempt_id: Mapped[str | None] = mapped_column(
+        String(36), ForeignKey("task_attempts.id", ondelete="CASCADE"), nullable=True
+    )
+    confidence: Mapped[float] = mapped_column(Float, nullable=False, default=0.5)
+    estimated_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    actual_cost: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    state: Mapped[str] = mapped_column(String(32), nullable=False, default="speculative")
+    outcome: Mapped[str] = mapped_column(String(32), nullable=False, default="active")
+    read_versions: Mapped[dict[str, Any]] = mapped_column(
+        JSONB, nullable=False, default=dict, server_default=text("'{}'::jsonb")
+    )
+    write_keys: Mapped[list[Any]] = mapped_column(
+        JSONB, nullable=False, default=list, server_default=text("'[]'::jsonb")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    __table_args__ = (
+        UniqueConstraint(
+            "execution_id", "spec_group_id", "branch_id", name="spec_branch_group_unique"
+        ),
+        CheckConstraint("confidence >= 0.0 AND confidence <= 1.0", name="spec_conf_range"),
+        CheckConstraint("estimated_cost >= 0.0", name="spec_est_cost_nonneg"),
+        CheckConstraint("actual_cost >= 0.0", name="spec_act_cost_nonneg"),
+        CheckConstraint(f"state IN {_EXEC_STATE_CHECK}", name="spec_branch_state_valid"),
+        CheckConstraint(
+            "outcome IN ('active','winner','pruned','conflict','failed','committed','cancelled')",
+            name="spec_branch_outcome_valid",
+        ),
+        Index("ix_spec_branches_tenant_exec_grp", "tenant_id", "execution_id", "spec_group_id"),
+    )
+
+
+class CompensationRecord(Base):
+    """Durable saga ledger for reverse commit-order compensation and reconciliation."""
+
+    __tablename__ = "compensation_records"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=_uuid)
+    tenant_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("tenants.id", ondelete="RESTRICT"), nullable=False
+    )
+    execution_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("workflow_executions.id", ondelete="CASCADE"), nullable=False
+    )
+    task_execution_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("task_executions.id", ondelete="CASCADE"), nullable=False
+    )
+    attempt_id: Mapped[str] = mapped_column(
+        String(36), ForeignKey("task_attempts.id", ondelete="CASCADE"), nullable=False
+    )
+    node_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    commit_seq: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    side_effect_class: Mapped[str] = mapped_column(String(32), nullable=False)
+    compensation_action: Mapped[str] = mapped_column(String(128), nullable=False)
+    idempotency_key: Mapped[str] = mapped_column(String(160), unique=True, nullable=False)
+    status: Mapped[str] = mapped_column(String(32), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_json: Mapped[dict[str, Any] | None] = mapped_column(JSONB, nullable=True)
+    reconciled_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    reconciled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now, onupdate=utc_now
+    )
+
+    __table_args__ = (
+        CheckConstraint("commit_seq >= 1", name="comp_commit_seq_positive"),
+        CheckConstraint("attempts >= 0", name="comp_attempts_nonneg"),
+        CheckConstraint(f"side_effect_class IN {_SIDE_EFFECT_CHECK}", name="comp_side_effect"),
+        CheckConstraint(
+            "status IN ('pending','compensating','compensated','uncertain',"
+            "'skipped','reconciled_commit','reconciled_compensated')",
+            name="comp_status_valid",
+        ),
+        Index("ix_comp_tenant_exec_seq", "tenant_id", "execution_id", "commit_seq"),
+    )

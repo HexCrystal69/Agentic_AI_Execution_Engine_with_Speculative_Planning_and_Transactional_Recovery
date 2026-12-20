@@ -3,6 +3,27 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.2.0] - 2026-12-20 — Phase 1 Closure & Phase 2 Durable Execution Runtime
+
+### Phase 1 Closure
+- Approved Docker Python `3.12.16` as primary dev/CI/prod runtime (`ADR-0001`).
+- Pinned `postgres:16-alpine` and `redis:7-alpine` by SHA256 digests in `docker-compose.yml`.
+- Generated `requirements/dev.lock.txt` and added `backend/Dockerfile.dev` (`agent-engine-dev:local`).
+- Remediated `CVE-2025-47273` (`setuptools 70.3.0`) in runtime Docker image by uninstalling build-time `setuptools`/`wheel`/`pip` from `/opt/venv`.
+- Executed Semgrep (`p/python`, `p/security-audit`, `p/owasp-top-ten`) with 0 findings.
+- Independently verified all arXiv IDs, exact authors, and titles in `RESEARCH.md`.
+
+### Phase 2 Added
+- Async SQLAlchemy 2.x engine/session (`state/database.py`) and 22-table authoritative schema (`state/models.py`) covering tenants, users, RBAC, refresh sessions, immutable workflow versions/nodes/deps, executions, tasks, attempts, events, checkpoints, tools, idempotency, budgets, worker leases, approvals, outbox, and audit.
+- Alembic async environment with PostgreSQL advisory-lock protection and verified initial migration `ed67afbc0a05_phase2_initial_schema.py` (`upgrade -> downgrade -> upgrade`).
+- Argon2id authentication, strict JWT validation, RBAC permission matrix, tenant-isolated repositories, refresh rotation with family-wide reuse detection, and account lockout (`auth/`).
+- Fixed critical transactional bug where `AuthenticationError` rolled back refresh-reuse revocation and failed-login lockout counters.
+- Versioned REST APIs: `/api/v1/auth/*`, `/api/v1/workflows/*`, `/api/v1/executions/*` with idempotent start, pagination, cancellation, and manual retry.
+- Durable non-speculative DAG runtime (`scheduler/runtime.py`) supporting sequential and parallel baselines, priorities, timeouts, jittered exponential backoff, failure/cancellation propagation, dead-lettering, checkpoints, and expired lease recovery.
+- Celery worker (`workers/celery_app.py`, `workers/tasks.py`) verified live dispatching `agent_engine.execute_attempt` through Redis and committing fenced state to PostgreSQL.
+- Reproducible baseline benchmark suite (`benchmarks/phase2_baselines.py`) and raw results (`benchmarks/raw/phase2_baselines.jsonl`).
+- Integration, AuthN/RBAC, IDOR/BOLA, SQLi, fencing, duplicate delivery, and checkpoint recovery tests (`74 passed`, `85.84%` coverage).
+
 ## [0.1.1] - 2026-12-20 — Phase 1: Environment Stabilization & Engineering Foundations (Partially Complete)
 
 ### Added

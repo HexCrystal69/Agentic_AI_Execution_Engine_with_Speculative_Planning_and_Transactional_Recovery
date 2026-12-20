@@ -18,17 +18,21 @@ async def liveness() -> dict[str, str]:
 
 @router.get("/ready")
 async def readiness(request: Request) -> dict[str, object]:
-    """Readiness probe reporting honest Phase 0 dependency wiring status."""
+    """Readiness probe reporting honest Phase 2 dependency wiring status."""
     settings: Settings = request.app.state.settings
+    db_status = (
+        "configured" if getattr(request.app.state, "session_factory", None) else "not_configured"
+    )
+    redis_status = "configured" if settings.redis_url else "not_configured"
     return {
         "status": "ok",
-        "phase": "1-foundations",
+        "phase": "2-durable-runtime",
         "app_env": settings.app_env,
         "version": __version__,
         "schema_version": SCHEMA_VERSION,
         "dependencies": {
-            "postgres": "not_configured_in_phase_1",
-            "redis": "not_configured_in_phase_1",
+            "postgres": db_status,
+            "redis": redis_status,
             "llm_provider": settings.llm_provider,
         },
     }

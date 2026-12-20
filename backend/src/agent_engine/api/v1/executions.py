@@ -1,0 +1,352 @@
+"""Version 1 authenticated execution lifecycle APIs (/api/v1/executions)."""
+
+from __future__ import annotations
+
+from typing import Any, Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from pydantic import Field
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from agent_engine.auth.dependencies import get_db_session, require_permission
+from agent_engine.auth.permissions import PermissionCode
+from agent_engine.auth.security import AuthenticatedPrincipal
+from agent_engine.core.config import Settings
+from agent_engine.core.logging import correlation_id_ctx
+from agent_engine.domain.schemas import ExecutionEventSchema, StrictModel, WorkflowDagSpec
+from agent_engine.domain.states import ExecutionState
+from agent_engine.state.database import utc_now
+from agent_engine.state.models import TaskExecution
+from agent_engine.state.repositories import (
+    SqlAuditRepository,
+    SqlExecutionEventRepository,
+    SqlExecutionRepository,
+    SqlOutboxRepository,
+    SqlWorkflowRepository,
+)
+
+router = APIRouter(prefix="/api/v1/executions", tags=["executions"])
+
+
+class StartExecutionRequest(StrictModel):
+    workflow_id: str = Field(min_length=1, max_length=36)
+    workflow_version_id: str | None = Field(default=None, max_length=36)
+    mode: Literal["sequential", "parallel"] = "parallel"
+    root_input: dict[str, Any] = Field(default_factory=dict)
+    budget_limit: dict[str, Any] = Field(default_factory=dict)
+
+
+@router.post("", status_code=201)
+async def start_execution(
+    payload: StartExecutionRequest,
+    request: Request,
+    idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=8, max_length=128),
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_START)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    settings: Settings = request.app.state.settings
+    exec_repo = SqlExecutionRepository(session)
+    wf_repo = SqlWorkflowRepository(session)
+
+    # Idempotent replay check scoped to caller's tenant.
+    existing = await exec_repo.get_by_idempotency_key(
+        tenant_id=principal.tenant_id,
+        idempotency_key=idempotency_key,
+    )
+    if existing is not None:
+        return {
+            "id": existing.id,
+            "workflow_id": existing.workflow_id,
+            "workflow_version_id": existing.workflow_version_id,
+            "mode": existing.mode,
+            "status": existing.status,
+            "idempotent_replay": True,
+        }
+
+    active_count = await exec_repo.count_active_for_tenant(tenant_id=principal.tenant_id)
+    if active_count >= settings.max_concurrent_executions_per_tenant:
+        raise HTTPException(
+            status_code=429,
+            detail="Tenant concurrent execution limit reached.",
+        )
+
+    if payload.workflow_version_id:
+        wv = await wf_repo.get_workflow_version(
+            tenant_id=principal.tenant_id,
+            workflow_version_id=payload.workflow_version_id,
+        )
+    else:
+        wv = await wf_repo.get_latest_version(
+            tenant_id=principal.tenant_id,
+            workflow_id=payload.workflow_id,
+        )
+    if wv is None:
+        raise HTTPException(status_code=404, detail="Workflow version not found.")
+
+    dag = WorkflowDagSpec.model_validate(wv.dag_json)
+    cid = correlation_id_ctx.get() or "unknown"
+    execution = await exec_repo.create_execution(
+        tenant_id=principal.tenant_id,
+        workflow_id=wv.workflow_id,
+        workflow_version_id=wv.id,
+        mode=payload.mode,
+        root_input=payload.root_input,
+        budget_limit=payload.budget_limit,
+        correlation_id=cid,
+        created_by=principal.user_id,
+        idempotency_key=idempotency_key,
+        dag=dag,
+    )
+    await SqlExecutionEventRepository(session).append(
+        ExecutionEventSchema(
+            event_type="execution.created",
+            execution_id=execution.id,
+            tenant_id=principal.tenant_id,
+            to_state=ExecutionState.PENDING,
+            correlation_id=cid,
+            timestamp=utc_now(),
+            payload={"mode": payload.mode, "workflow_version_id": wv.id},
+        )
+    )
+    await SqlOutboxRepository(session).enqueue(
+        tenant_id=principal.tenant_id,
+        aggregate_id=execution.id,
+        topic="execution.requested",
+        payload={"execution_id": execution.id, "mode": payload.mode},
+    )
+    await SqlAuditRepository(session).record(
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="execution.start",
+        resource_type="execution",
+        resource_id=execution.id,
+        decision="allow",
+        correlation_id=cid,
+    )
+    await session.commit()
+    return {
+        "id": execution.id,
+        "workflow_id": execution.workflow_id,
+        "workflow_version_id": execution.workflow_version_id,
+        "mode": execution.mode,
+        "status": execution.status,
+        "idempotent_replay": False,
+    }
+
+
+@router.get("")
+async def list_executions(
+    status: str | None = Query(default=None, max_length=32),
+    workflow_id: str | None = Query(default=None, max_length=36),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=20, ge=1, le=100),
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_READ)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    exec_repo = SqlExecutionRepository(session)
+    rows, total = await exec_repo.list_executions(
+        tenant_id=principal.tenant_id,
+        status=status,
+        workflow_id=workflow_id,
+        offset=offset,
+        limit=limit,
+    )
+    return {
+        "total": total,
+        "offset": offset,
+        "limit": limit,
+        "items": [
+            {
+                "id": ex.id,
+                "workflow_id": ex.workflow_id,
+                "workflow_version_id": ex.workflow_version_id,
+                "mode": ex.mode,
+                "status": ex.status,
+                "cancel_requested": ex.cancel_requested,
+                "created_at": ex.created_at.isoformat(),
+                "finished_at": ex.finished_at.isoformat() if ex.finished_at else None,
+            }
+            for ex in rows
+        ],
+    }
+
+
+@router.get("/{execution_id}")
+async def get_execution(
+    execution_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_READ)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    exec_repo = SqlExecutionRepository(session)
+    ex = await exec_repo.get_execution(tenant_id=principal.tenant_id, execution_id=execution_id)
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Execution not found.")
+    tasks = await exec_repo.list_tasks(tenant_id=principal.tenant_id, execution_id=ex.id)
+    return {
+        "id": ex.id,
+        "workflow_id": ex.workflow_id,
+        "workflow_version_id": ex.workflow_version_id,
+        "mode": ex.mode,
+        "status": ex.status,
+        "cancel_requested": ex.cancel_requested,
+        "version": ex.version,
+        "error": ex.error_json,
+        "created_at": ex.created_at.isoformat(),
+        "started_at": ex.started_at.isoformat() if ex.started_at else None,
+        "finished_at": ex.finished_at.isoformat() if ex.finished_at else None,
+        "tasks": [
+            {
+                "node_id": t.node_id,
+                "state": t.state,
+                "priority": t.priority,
+                "attempt_count": t.attempt_count,
+                "dead_lettered": t.dead_lettered,
+                "output": t.output_json,
+                "error": t.error_json,
+            }
+            for t in tasks
+        ],
+    }
+
+
+@router.get("/{execution_id}/events")
+async def list_execution_events(
+    execution_id: str,
+    after_seq: int = Query(default=0, ge=0),
+    limit: int = Query(default=100, ge=1, le=200),
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_READ)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    exec_repo = SqlExecutionRepository(session)
+    ex = await exec_repo.get_execution(tenant_id=principal.tenant_id, execution_id=execution_id)
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Execution not found.")
+    events = await SqlExecutionEventRepository(session).list_events(
+        tenant_id=principal.tenant_id,
+        execution_id=execution_id,
+        after_seq=after_seq,
+        limit=limit,
+    )
+    return {
+        "execution_id": execution_id,
+        "items": [
+            {
+                "seq": ev.seq,
+                "event_type": ev.event_type,
+                "node_id": ev.node_id,
+                "attempt_id": ev.attempt_id,
+                "from_state": ev.from_state,
+                "to_state": ev.to_state,
+                "payload": ev.payload,
+                "created_at": ev.created_at.isoformat(),
+            }
+            for ev in events
+        ],
+    }
+
+
+@router.post("/{execution_id}/cancel")
+async def cancel_execution(
+    execution_id: str,
+    principal: AuthenticatedPrincipal = Depends(
+        require_permission(PermissionCode.EXECUTION_CANCEL)
+    ),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    exec_repo = SqlExecutionRepository(session)
+    ex = await exec_repo.get_execution(
+        tenant_id=principal.tenant_id, execution_id=execution_id, for_update=True
+    )
+    if ex is None:
+        raise HTTPException(status_code=404, detail="Execution not found.")
+    if ex.status in {
+        ExecutionState.COMMITTED.value,
+        ExecutionState.CANCELLED.value,
+        ExecutionState.COMPENSATED.value,
+    }:
+        raise HTTPException(status_code=409, detail="Execution is already terminal.")
+
+    ex.cancel_requested = True
+    ex.version += 1
+    if ex.status == ExecutionState.PENDING.value:
+        ex.status = ExecutionState.CANCELLED.value
+        ex.finished_at = utc_now()
+
+    await SqlExecutionEventRepository(session).append(
+        ExecutionEventSchema(
+            event_type="execution.cancel_requested",
+            execution_id=ex.id,
+            tenant_id=principal.tenant_id,
+            to_state=ExecutionState(ex.status),
+            correlation_id=correlation_id_ctx.get(),
+            timestamp=utc_now(),
+            payload={"requested_by": principal.user_id},
+        )
+    )
+    await SqlAuditRepository(session).record(
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="execution.cancel",
+        resource_type="execution",
+        resource_id=ex.id,
+        decision="allow",
+        correlation_id=correlation_id_ctx.get(),
+    )
+    await session.commit()
+    return {"id": ex.id, "status": ex.status, "cancel_requested": ex.cancel_requested}
+
+
+@router.post("/{execution_id}/tasks/{node_id}/retry")
+async def retry_task(
+    execution_id: str,
+    node_id: str,
+    principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_RETRY)),
+    session: AsyncSession = Depends(get_db_session),
+) -> dict[str, object]:
+    stmt = (
+        select(TaskExecution)
+        .where(
+            TaskExecution.tenant_id == principal.tenant_id,
+            TaskExecution.execution_id == execution_id,
+            TaskExecution.node_id == node_id,
+        )
+        .with_for_update()
+    )
+    task = (await session.execute(stmt)).scalar_one_or_none()
+    if task is None:
+        raise HTTPException(status_code=404, detail="Task not found.")
+    if task.state != ExecutionState.FAILED.value:
+        raise HTTPException(status_code=409, detail="Only failed tasks may be retried.")
+
+    task.state = ExecutionState.READY.value
+    task.dead_lettered = False
+    task.next_retry_at = utc_now()
+    task.version += 1
+    await SqlExecutionEventRepository(session).append(
+        ExecutionEventSchema(
+            event_type="task.manual_retry",
+            execution_id=execution_id,
+            tenant_id=principal.tenant_id,
+            node_id=node_id,
+            from_state=ExecutionState.FAILED,
+            to_state=ExecutionState.READY,
+            correlation_id=correlation_id_ctx.get(),
+            timestamp=utc_now(),
+            payload={"retried_by": principal.user_id},
+        )
+    )
+    await SqlAuditRepository(session).record(
+        tenant_id=principal.tenant_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="task.manual_retry",
+        resource_type="task",
+        resource_id=f"{execution_id}:{node_id}",
+        decision="allow",
+        correlation_id=correlation_id_ctx.get(),
+    )
+    await session.commit()
+    return {"execution_id": execution_id, "node_id": node_id, "state": task.state}

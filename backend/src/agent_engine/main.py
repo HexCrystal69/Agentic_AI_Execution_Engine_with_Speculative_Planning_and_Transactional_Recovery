@@ -5,6 +5,8 @@ from __future__ import annotations
 import logging
 import re
 import uuid
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, Request
@@ -15,10 +17,14 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from agent_engine import __version__
 from agent_engine.api.health import router as health_router
+from agent_engine.api.v1.auth import router as auth_router
+from agent_engine.api.v1.executions import router as executions_router
 from agent_engine.api.v1.routes import router as v1_router
+from agent_engine.api.v1.workflows import router as workflows_router
 from agent_engine.core.config import Settings, get_settings
 from agent_engine.core.errors import EngineError, ErrorEnvelope
 from agent_engine.core.logging import configure_logging, correlation_id_ctx
+from agent_engine.state.database import build_async_engine, build_session_factory
 
 logger = logging.getLogger(__name__)
 
@@ -199,6 +205,19 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     redoc_url = "/redoc" if cfg.app_env != "prod" else None
     openapi_url = "/openapi.json" if cfg.app_env != "prod" else None
 
+    @asynccontextmanager
+    async def lifespan(application: FastAPI) -> AsyncIterator[None]:
+        engine = None
+        if cfg.database_url:
+            engine = build_async_engine(cfg.database_url)
+            application.state.db_engine = engine
+            application.state.session_factory = build_session_factory(engine)
+        try:
+            yield
+        finally:
+            if engine is not None:
+                await engine.dispose()
+
     app = FastAPI(
         title=cfg.app_name,
         version=__version__,
@@ -206,8 +225,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         docs_url=docs_url,
         redoc_url=redoc_url,
         openapi_url=openapi_url,
+        lifespan=lifespan,
     )
     app.state.settings = cfg
+    app.state.db_engine = None
+    app.state.session_factory = None
 
     # Explicit CORS allowlist only; credentials disabled until cookie auth is configured in Phase 2.
     if cfg.cors_origins_list:
@@ -272,4 +294,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     app.include_router(health_router)
     app.include_router(v1_router)
+    app.include_router(auth_router)
+    app.include_router(workflows_router)
+    app.include_router(executions_router)
     return app

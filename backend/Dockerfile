@@ -13,10 +13,12 @@ COPY pyproject.toml README.md ./
 COPY requirements/runtime.lock.txt ./requirements/runtime.lock.txt
 COPY backend/src ./backend/src
 
+# Remediate CVE-2025-47273 by removing build-time setuptools/wheel from the runtime venv.
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir -r requirements/runtime.lock.txt \
-    && /opt/venv/bin/pip install --no-cache-dir --no-deps .
+    && /opt/venv/bin/pip install --no-cache-dir --no-deps . \
+    && /opt/venv/bin/pip uninstall -y setuptools wheel pip
 
 FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
 
@@ -24,7 +26,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
-RUN groupadd --system --gid 10001 appgroup \
+# Remediate CVE-2025-47273 (setuptools 70.3.0 bundled in base image) by removing it from runtime.
+RUN /usr/local/bin/python -m pip uninstall -y setuptools wheel pip \
+    && groupadd --system --gid 10001 appgroup \
     && useradd --system --uid 10001 --gid appgroup --home /nonexistent --shell /usr/sbin/nologin appuser
 
 COPY --from=builder /opt/venv /opt/venv

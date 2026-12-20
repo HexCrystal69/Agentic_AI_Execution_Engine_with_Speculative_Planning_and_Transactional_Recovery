@@ -1,0 +1,12 @@
+{"workload": "linear_4", "mode": "sequential", "trials": 3, "median_ms": 804.07, "min_ms": 781.42, "max_ms": 924.92, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "linear_4", "mode": "parallel", "trials": 3, "median_ms": 781.55, "min_ms": 773.94, "max_ms": 862.39, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "independent_parallel_4", "mode": "sequential", "trials": 3, "median_ms": 1043.79, "min_ms": 973.42, "max_ms": 1101.83, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "independent_parallel_4", "mode": "parallel", "trials": 3, "median_ms": 496.75, "min_ms": 476.48, "max_ms": 509.65, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "fan_out_fan_in_6", "mode": "sequential", "trials": 3, "median_ms": 1239.18, "min_ms": 1217.14, "max_ms": 1316.1, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "fan_out_fan_in_6", "mode": "parallel", "trials": 3, "median_ms": 1054.8, "min_ms": 840.36, "max_ms": 1124.84, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "mixed_duration", "mode": "sequential", "trials": 3, "median_ms": 929.55, "min_ms": 917.65, "max_ms": 1053.52, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "mixed_duration", "mode": "parallel", "trials": 3, "median_ms": 669.7, "min_ms": 591.2, "max_ms": 701.95, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "retried_task", "mode": "sequential", "trials": 3, "median_ms": 471.71, "min_ms": 461.72, "max_ms": 476.69, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "retried_task", "mode": "parallel", "trials": 3, "median_ms": 508.69, "min_ms": 498.71, "max_ms": 559.32, "final_statuses": ["committed", "committed", "committed"], "committed_rate": 1.0}
+{"workload": "failed_task", "mode": "sequential", "trials": 3, "median_ms": 362.09, "min_ms": 361.98, "max_ms": 383.95, "final_statuses": ["failed", "failed", "failed"], "committed_rate": 0.0}
+{"workload": "failed_task", "mode": "parallel", "trials": 3, "median_ms": 562.55, "min_ms": 398.85, "max_ms": 629.16, "final_statuses": ["failed", "failed", "failed"], "committed_rate": 0.0}

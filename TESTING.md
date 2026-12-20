@@ -38,6 +38,22 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Phase 2 — Full Python 3.12.16 + Live PostgreSQL 16 + Redis 7 + Celery Verification (2026-12-20)
+- **Runtime:** `agent-engine-dev:local` (Python `3.12.16`, built from `requirements/dev.lock.txt`) on Docker `internal` network with live `postgres:16-alpine` & `redis:7-alpine`.
+- **`alembic revision --autogenerate` + `upgrade head` -> `downgrade base` -> `upgrade head`:** **`ALEMBIC_ROUNDTRIP_OK`** (`ed67afbc0a05_phase2_initial_schema.py`, all tables, FKs, CHECKs, and indexes).
+- **`ruff check --no-cache backend/src tests benchmarks`:** `All checks passed!` (`exit=0`).
+- **`ruff format --no-cache --check backend/src tests benchmarks`:** `51 files already formatted` (`exit=0`).
+- **`mypy backend/src` (strict):** `Success: no issues found in 38 source files` (`exit=0`).
+- **`bandit -q -c pyproject.toml -r backend/src`:** `exit=0` (0 findings).
+- **`semgrep --config p/python --config p/security-audit --config p/owasp-top-ten --error --quiet /src/backend/src`:** `exit=0` (0 findings).
+- **`pip-audit --strict -r requirements/runtime.lock.txt`:** `No known vulnerabilities found` (`exit=0`).
+- **`docker scout cves --only-severity critical,high` (rebuilt `api` image):** `setuptools 70.3.0` (`CVE-2025-47273` HIGH) **eliminated**; 0 Python CVEs remain; 3 upstream Debian Trixie `perl 5.40.1-6+deb13u1` CVEs (`CVE-2026-151128`, `CVE-2026-151129`, `CVE-2026-148636`, `not fixed` upstream).
+- **Live Celery worker dispatch (`agent_engine.execute_attempt` via Redis to `worker-1`):** `celery_result: ('committed', '5841c395ecc1:celery@5841c395ecc1', 1)`.
+- **`pytest -v --cov=agent_engine --cov-report=term-missing --cov-fail-under=85`:** **74 passed, 0 failed, 2 warnings in 14.46s — Total coverage: `85.84%`**
+  - Critical highlights: `domain/states.py` **100%**, `domain/schemas.py` **100%**, `domain/contracts.py` **100%**, `domain/dag.py` **96%**, `auth/permissions.py` **100%**, `auth/security.py` **98%**, `state/models.py` **100%**, `state/database.py` **91%**, `state/repositories.py` **85%**, `scheduler/runtime.py` **84%**, `api/v1/auth.py` **90%**, `api/v1/workflows.py` **80%**, `api/v1/executions.py` **53%**, `auth/service.py` **51%**, `workers/tasks.py` **75%**.
+  - *(Gap noted honestly: stretch 95% target on `auth/service.py`, `scheduler/runtime.py`, and `workers/tasks.py` carries into Phase 3.)*
+- **Baseline benchmarks:** See [BENCHMARKS.md](BENCHMARKS.md) (`independent_parallel_4`: `2.10×` faster than sequential; `mixed_duration`: `1.39×` faster).
+
 ### Phase 1 — Python 3.12.16 Container Verification (2026-12-20)
 - **Runtime:** `python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14` (Python `3.12.16`)
 - **`ruff check backend/src tests`:** `All checks passed!` (`exit=0`)

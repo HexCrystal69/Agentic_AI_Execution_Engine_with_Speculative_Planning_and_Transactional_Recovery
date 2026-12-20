@@ -118,9 +118,11 @@ Only items below are currently implemented in code and tested locally:
 - Severity triage: Critical/High block releases and merges; remediate immediately or apply documented compensating control with owner acceptance.
 - Dependency updates reviewed via `pip-audit` and `npm audit` on every CI run and before each release gate.
 
-### Residual Risks (Known / Accepted for Phase 1)
-- No authentication/RBAC yet (only read-only health/meta/stateless DAG validation endpoints exist).
-- Host Windows Python is `3.10.0` (container/CI verified on `3.12.16`; host Python `3.12.10` installation awaits user approval).
-- `semgrep`, container image CVE scan (`docker scout`/`trivy`), and remote GitHub Actions CI have not yet been executed.
-- **Documented secret-scan false positives (8 hits):** Synthetic dummy strings (`sk-...`, `ghp_...`, `AKIAIOSFODNN7EXAMPLE`) strictly inside redaction unit tests (`tests/unit/test_logging_redaction.py` and `tests/unit/test_phase1_hardening.py`).
-- **Documented Bandit/Ruff exception:** `# noqa: S311` on `random.Random(self.seed)` in `tests/fixtures/deterministic_providers.py` (non-cryptographic deterministic test fixture only).
+### Residual Risks (Known / Accepted for Phase 2)
+- **Upstream Debian `perl` CVEs:** Docker Scout reports `2 CRITICAL` (`CVE-2026-151128`, `CVE-2026-151129`) and `1 HIGH` (`CVE-2026-148636`) in `perl 5.40.1-6+deb13u1` with **no upstream fix** in Debian Trixie. The Python runtime does not invoke Perl; evaluate distroless/alternative base image in Phase 6.
+- **`CVE-2025-47273` (`setuptools 70.3.0` HIGH):** **REMEDIATED** in Phase 1 closure by uninstalling build-time `setuptools`/`wheel`/`pip` from `/opt/venv`.
+- **Semgrep (Phase 2 backend):** Passed with **0 findings** across `p/python`, `p/security-audit`, and `p/owasp-top-ten`.
+- **Per-IP rate limiting (`slowapi`):** Account lockout is active; HTTP rate-limit middleware on auth endpoints lands in Phase 3.
+- **Documented secret-scan false positives (8 hits):** Synthetic dummy strings strictly inside redaction unit tests.
+- **Documented Bandit/Ruff comments:** Non-cryptographic seeded PRNG in deterministic test fixtures / retry jitter, and OAuth2 `token_type="bearer"` string literal.
+- **Remote GitHub Actions CI & DAST (ZAP):** Pending remote publication / Phase 5–6 staging.

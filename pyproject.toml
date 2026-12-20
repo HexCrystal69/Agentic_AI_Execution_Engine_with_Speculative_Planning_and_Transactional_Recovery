@@ -21,7 +21,7 @@ dependencies = [
 [project.optional-dependencies]
 # Phase 2+: Authoritative DB, migrations, cache, distributed workers, and modern auth
 runtime = [
-    "SQLAlchemy>=2.0,<3.0",
+    "SQLAlchemy[asyncio]>=2.0,<3.0",
     "alembic>=1.13,<2.0",
     "psycopg[binary]>=3.2,<4.0",
     "redis>=5.0,<9.0",
@@ -95,6 +95,9 @@ known-first-party = ["agent_engine", "tests"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["S105", "S106", "S107"]
+"backend/src/agent_engine/api/**" = ["B008"]
+"backend/src/agent_engine/auth/dependencies.py" = ["B008"]
+"backend/alembic/**" = ["E501", "I001"]
 
 [tool.mypy]
 python_version = "3.10"
@@ -105,6 +108,15 @@ warn_unreachable = true
 disallow_untyped_defs = true
 plugins = ["pydantic.mypy"]
 mypy_path = "backend/src"
+
+[[tool.mypy.overrides]]
+module = ["celery", "celery.*"]
+ignore_missing_imports = true
+disallow_untyped_decorators = false
+
+[[tool.mypy.overrides]]
+module = ["agent_engine.workers.tasks"]
+disallow_untyped_decorators = false
 
 [tool.bandit]
 targets = ["backend/src"]

@@ -39,10 +39,25 @@ class Settings(BaseSettings):
     cors_allowed_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=10_485_760)
 
+    # Authoritative state & coordination (Phase 2+)
+    database_url: str = Field(default="", repr=False)
+    redis_url: str = Field(default="", repr=False)
+    jwt_access_ttl_seconds: int = Field(default=900, ge=60, le=3600)
+    jwt_refresh_ttl_seconds: int = Field(default=604_800, ge=300, le=2_592_000)
+    max_login_failures: int = Field(default=5, ge=3, le=20)
+    login_lockout_seconds: int = Field(default=300, ge=30, le=3600)
+
     # DAG & execution safety bounds
     dag_max_nodes: int = Field(default=200, ge=1, le=5000)
     dag_max_edges: int = Field(default=500, ge=0, le=20_000)
     dag_max_depth: int = Field(default=50, ge=1, le=500)
+    max_concurrent_executions_per_tenant: int = Field(default=10, ge=1, le=200)
+    max_concurrent_tasks: int = Field(default=8, ge=1, le=128)
+    max_task_attempts: int = Field(default=5, ge=1, le=20)
+    max_execution_duration_seconds: int = Field(default=600, ge=10, le=86_400)
+    max_queue_depth: int = Field(default=1000, ge=10, le=100_000)
+    max_stored_output_bytes: int = Field(default=262_144, ge=1024, le=10_485_760)
+    default_lease_seconds: int = Field(default=30, ge=5, le=600)
 
     # Feature flags (safe defaults: disabled until respective phase is implemented)
     speculation_enabled: bool = False

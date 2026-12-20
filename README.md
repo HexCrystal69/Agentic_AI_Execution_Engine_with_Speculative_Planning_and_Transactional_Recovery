@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Phase 1 partially complete (Docker Python 3.12, DB/Redis, Ollama, QA, security & research verified; host Python 3.12 venv pending authorization) | Type: B.Tech final-year major project
+Status: Phase 1 closed (Docker Python 3.12) & Phase 2 durable runtime implemented and verified | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 
@@ -12,8 +12,8 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 ## 2. Proposed technology stack
 
-- [ ] Python 3.12+, FastAPI, Pydantic, SQLAlchemy and Alembic.
-- [ ] PostgreSQL for durable execution state, Redis for caching and coordination, Celery for distributed workers.
+- [x] Python 3.12+, FastAPI, Pydantic, SQLAlchemy and Alembic. *(Evidence: Docker Python `3.12.16` per `ADR-0001`, `backend/src/agent_engine/state/models.py`, `backend/alembic/versions/ed67afbc0a05_phase2_initial_schema.py`)*
+- [x] PostgreSQL for durable execution state, Redis for caching and coordination, Celery for distributed workers. *(Evidence: digest-pinned `docker-compose.yml`, `workers/celery_app.py`, live worker commit verified)*
 - [ ] React, TypeScript and WebSockets/SSE for the dashboard.
 - [ ] Provider-independent LLM interface supporting local Ollama and cloud models; optional MCP tool adapter.
 - [ ] Docker Compose, pytest, Playwright, OpenTelemetry and GitHub Actions.
@@ -34,7 +34,7 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 - [ ] Convert natural-language tasks into typed directed acyclic graphs (DAGs).
 - [ ] Validate schemas, dependencies, cycles, tool permissions and resource limits before execution.
 - [ ] Implement topological scheduling, parallel independent tasks, bounded concurrency, priorities and backpressure.
-- [ ] Implement sequential and non-speculative parallel baselines.
+- [x] Implement sequential and non-speculative parallel baselines. *(Evidence: `scheduler/runtime.py`, `benchmarks/phase2_baselines.py`, `BENCHMARKS.md`)*
 - [ ] Implement speculative execution of eligible alternative branches with isolated state and bounded budgets.
 - [ ] Implement confidence/cost-based speculation policy and cancellation of losing branches.
 - [ ] Validate branch outputs against typed contracts, deterministic rules and task-specific checks before commitment.
@@ -63,7 +63,7 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 ## 6. Backend and data layer
 
-- [ ] Implement authenticated APIs for workflow creation, execution, status, cancellation, retry, approval and audit history.
+- [ ] Implement authenticated APIs for workflow creation, execution, status, cancellation, retry, approval and audit history. *(Workflow/execution/cancel/retry/events live in `api/v1/`; approval & audit routes pending Phases 3–4)*
 - [ ] Implement pagination, request limits, consistent errors and OpenAPI documentation.
 - [ ] Create migrations, constraints, foreign keys, indexes and tenant-aware queries.
 - [ ] Persist workflow versions, task attempts, checkpoints, tool calls, approvals, budgets and audit events.
@@ -183,8 +183,8 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 ## 14. Implementation order
 
-- [ ] Phase 1: requirements, threat model, literature review and repository setup.
-- [ ] Phase 2: durable DAG runtime and sequential/parallel baselines.
+- [x] Implement Phase 1: requirements, threat model, literature review and repository setup. *(Evidence: `d540c48` + Phase 1 closure commit; Docker Python 3.12, lockfiles, Semgrep/Scout/pip-audit, verified `RESEARCH.md`)*
+- [x] Implement Phase 2: durable DAG runtime and sequential/parallel baselines. *(Evidence: SQLAlchemy/Alembic schema, Argon2id/JWT auth, RBAC, tenant isolation, sequential/parallel runtime, Celery fenced worker, 74 tests passing, `85.84%` coverage, baseline benchmarks)*
 - [ ] Phase 3: LLM planning, tool gateway and policy enforcement.
 - [ ] Phase 4: speculative scheduling, commit protocol and recovery.
 - [ ] Phase 5: full-stack dashboard and observability.

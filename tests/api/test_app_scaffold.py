@@ -15,8 +15,8 @@ def test_health_live_and_ready(client: TestClient) -> None:
     ready = client.get("/health/ready")
     assert ready.status_code == 200
     body = ready.json()
-    assert body["phase"] == "1-foundations"
-    assert body["dependencies"]["postgres"] == "not_configured_in_phase_1"
+    assert body["phase"] == "2-durable-runtime"
+    assert body["dependencies"]["postgres"] == "not_configured"
 
 
 @pytest.mark.api

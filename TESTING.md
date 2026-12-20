@@ -1,0 +1,65 @@
+# Testing & Verification Strategy
+
+**Project:** Agentic AI Execution Engine with Speculative Planning and Transactional Recovery  
+**Policy:** Every module ships with automated verification. No security control is disabled to pass tests. No results are fabricated.
+
+---
+
+## 1. Testing Pyramid & Planned Tool Matrix
+
+| Layer | Purpose | Tool(s) | Target Phase | Status |
+|---|---|---|---|---|
+| Unit | Pure state machine, DAG validation, config, redaction, scheduler, OCC, budgets, compensation | `pytest`, `pytest-asyncio` | P0–P4 | **Active (P0)** |
+| API Contract | Request/response schemas, error envelopes, headers, CORS, OpenAPI consistency | `pytest` + `httpx` / `TestClient` | P0–P5 | **Active (P0)** |
+| Property-Based | DAG topological invariants, state-machine safety, idempotency, conflict symmetry | `Hypothesis` | P1–P4 | Planned (not installed locally yet) |
+| Integration | Real PostgreSQL 16, Redis 7, migrations, outbox, leases, worker heartbeats | `pytest` + Docker Compose test profile | P2–P4 | Planned |
+| Concurrency & Race | Parallel OCC conflicts, duplicate delivery, stale fencing tokens, double approval | `pytest-asyncio` + real PG | P2–P4 | Planned |
+| Security Regression | IDOR/BOLA, RBAC, prompt injection, tool poisoning, SSRF, XSS, CSRF, replay, approval tamper | `pytest` adversarial suite | P2–P6 | Partial (P0 headers/CRLF/redaction/bounds) |
+| Fault Injection & Crash | Worker kill before/after commit, lost ACKs, Redis flush, timeout/ambiguous external outcome | `pytest` + chaos hooks | P4–P6 | Planned |
+| E2E & Accessibility | Login, DAG live view, speculation winner, approval flow, recovery, keyboard nav | `Playwright` | P5–P6 | Planned |
+| Load, Stress & Soak | Queue depth growth, latency under load, VRAM/RAM stability, memory leaks | `locust` / `k6` / `tracemalloc` | P6 | Planned |
+| Static Analysis & Types | Lint, format, strict typing | `ruff`, `mypy` | P1+ | Configured in `pyproject.toml`; pending install |
+| Security Scanning | SAST, SCA, secret scanning, container scan, DAST | `bandit`, `pip-audit`, `semgrep`, `gitleaks`, `trivy`, OWASP ZAP (local staging) | P1–P6 | CI configured; pending install |
+
+## 2. Coverage Targets (Provisional per README)
+
+- **Overall backend:** >= 85% line/branch coverage.
+- **Critical modules (`scheduler/`, `auth/`, `security/`, `commit/`, `domain/states.py`):** >= 95% coverage with manual branch review.
+- Coverage measurement requires `pytest-cov` (planned for installation in Phase 1).
+
+## 3. Running Phase 0 Verification Locally
+
+```powershell
+$env:PYTHONPATH = "backend/src"
+python -m pytest -v
+```
+
+*(Note: Once `pip install -e ".[dev]"` runs in Phase 1, `PYTHONPATH` is no longer needed and `ruff`, `mypy`, `bandit`, `pip-audit`, and `--cov` gates activate.)*
+
+## 4. Verified Test, Quality & Security Results
+
+### Phase 1 — Python 3.12.16 Container Verification (2026-12-20)
+- **Runtime:** `python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14` (Python `3.12.16`)
+- **`ruff check backend/src tests`:** `All checks passed!` (`exit=0`)
+- **`ruff format --check backend/src tests`:** `35 files already formatted` (`exit=0`)
+- **`mypy backend/src` (strict):** `Success: no issues found in 25 source files` (`exit=0`)
+- **`bandit -q -c pyproject.toml -r backend/src`:** 0 issues (`exit=0`)
+- **`pip-audit --strict -r requirements/runtime.lock.txt`:** `No known vulnerabilities found` (`exit=0`)
+- **`pytest -v --cov=agent_engine --cov-report=term-missing --cov-fail-under=85`:** **62 passed, 0 failed, 1 upstream warning (`StarletteDeprecationWarning`) in 2.04s — Total coverage: 93.55%**
+  - `domain/states.py`: **100%** (39 stmts, 8 branches)
+  - `domain/schemas.py`: **100%** (69 stmts)
+  - `domain/contracts.py`: **100%** (32 stmts)
+  - `domain/dag.py`: **96%** (81 stmts, 50 branches)
+  - `core/config.py`: **95%** (77 stmts, 26 branches)
+  - `core/logging.py`: **92%** (61 stmts, 22 branches)
+  - `core/errors.py`: **100%** (27 stmts)
+  - `main.py`: **89%** (130 stmts, 30 branches)
+  - `api/*`: **100%**
+  - *(Note: unimplemented boundary `__init__.py` files show 0% until Phases 2–5.)*
+- **Hypothesis property-based tests:** 2 tests included in the 62 passed (`test_properties.py`: random acyclic DAG ordering/determinism invariants + terminal-state invariants).
+- **Secret scan (local Python regex scanner):** 60 files scanned (excl. `.env`, `.git`); **0 real secrets** (8 synthetic dummy pattern literals exclusively inside redaction unit tests).
+- **Host Windows Python 3.10.0 check:** 60 passed, 0 failed, 1 warning (2 Hypothesis tests skipped automatically when Hypothesis is absent).
+- **Not yet run:** `semgrep`, container image CVE scan (`trivy`/`docker scout`), remote GitHub Actions CI, PostgreSQL/Redis app-level integration tests (Phase 2), Playwright (Phase 5), OWASP ZAP (Phase 6).
+
+### Phase 0 — Initial Baseline (2026-12-20)
+- `python -m pytest -v` (Python `3.10.0`): **49 passed, 0 failed, 1 warning in 0.14s**.

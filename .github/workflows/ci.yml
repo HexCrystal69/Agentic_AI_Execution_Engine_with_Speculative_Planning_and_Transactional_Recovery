@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-quality-and-tests:
+    name: Backend Lint, Typecheck, Security & Tests (Python 3.12)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+          cache-dependency-path: requirements/runtime.lock.txt
+
+      - name: Install locked runtime dependencies and dev tools
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install --no-cache-dir -r requirements/runtime.lock.txt
+          python -m pip install --no-cache-dir --no-deps .
+          python -m pip install --no-cache-dir "pytest>=8.2,<10" "pytest-asyncio>=0.23,<2" "pytest-cov>=5,<7" "hypothesis>=6.100,<7" "ruff>=0.6,<1" "mypy>=1.11,<2" "bandit[toml]>=1.7.9,<2" "pip-audit>=2.7,<3"
+
+      - name: Lint and format check (Ruff)
+        run: |
+          ruff check backend/src tests
+          ruff format --check backend/src tests
+
+      - name: Static type check (mypy)
+        run: mypy backend/src
+
+      - name: SAST scan (Bandit)
+        run: bandit -c pyproject.toml -r backend/src
+
+      - name: Dependency vulnerability scan (pip-audit)
+        run: pip-audit --strict -r requirements/runtime.lock.txt
+
+      - name: Run unit, property-based, and API tests with coverage
+        run: pytest -m "unit or api" --cov=agent_engine --cov-report=term-missing --cov-fail-under=85
+
+  container-build-check:
+    name: Docker Image Build Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: [backend-quality-and-tests]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Build backend container image
+        run: docker build -t agent-engine-api:ci -f backend/Dockerfile .

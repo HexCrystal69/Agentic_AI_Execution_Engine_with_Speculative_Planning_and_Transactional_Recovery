@@ -1,0 +1,196 @@
+# Agentic AI Execution Engine
+
+**Speculative Planning and Transactional Recovery**
+
+Status: Phase 1 partially complete (Docker Python 3.12, DB/Redis, Ollama, QA, security & research verified; host Python 3.12 venv pending authorization) | Type: B.Tech final-year major project
+
+> **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
+
+## 1. Objective
+
+Build a secure, observable, fault-tolerant runtime for AI agents that executes dependency-aware workflows, speculates on independent or alternative branches, validates results before commitment, and recovers from failures without unnecessarily restarting entire workflows.
+
+## 2. Proposed technology stack
+
+- [ ] Python 3.12+, FastAPI, Pydantic, SQLAlchemy and Alembic.
+- [ ] PostgreSQL for durable execution state, Redis for caching and coordination, Celery for distributed workers.
+- [ ] React, TypeScript and WebSockets/SSE for the dashboard.
+- [ ] Provider-independent LLM interface supporting local Ollama and cloud models; optional MCP tool adapter.
+- [ ] Docker Compose, pytest, Playwright, OpenTelemetry and GitHub Actions.
+- [ ] Record architecture decisions and pin supported dependency versions.
+
+## 3. Architecture and requirements
+
+- [x] Define functional and non-functional requirements, trust boundaries, supported workloads and explicit exclusions. *(Evidence: `ARCHITECTURE.md` §§1–2, `SECURITY.md` §1)*
+- [x] Produce architecture, sequence, deployment, ER and data-flow diagrams. *(Evidence: `ARCHITECTURE.md` §§3, 5.2, 6, 7.1, 9)*
+- [x] Separate API, authentication, planner, scheduler, workers, tool gateway, state store, commit coordinator and observability modules. *(Evidence: `backend/src/agent_engine/` package layout; core logic implemented in Phases 2–5)*
+- [x] Define versioned workflow, tool, execution, event and error schemas. *(Evidence: `domain/schemas.py`, `core/errors.py`, `tests/unit/test_dag_validator.py`, `tests/api/test_app_scaffold.py`)*
+- [x] Implement a deterministic mock model and mock tools for reproducible development. *(Evidence: `tests/fixtures/deterministic_providers.py`, 16 scenarios + prod guard, tested in `tests/unit/test_phase1_hardening.py`)*
+- [x] Document state machine and invariants: pending, ready, running, speculative, validated, committed, failed, compensating, compensated, uncertain and cancelled. *(Evidence: `ARCHITECTURE.md` §4, `domain/states.py`, `tests/unit/test_state_machine.py`)*
+- [x] Define durability, consistency, availability and recovery guarantees; explicitly document unsupported guarantees. *(Evidence: `ARCHITECTURE.md` §§1.1, 5.3, `docs/adr/0004-transactional-recovery-leases-and-compensation.md`)*
+
+## 4. Core execution engine
+
+- [ ] Convert natural-language tasks into typed directed acyclic graphs (DAGs).
+- [ ] Validate schemas, dependencies, cycles, tool permissions and resource limits before execution.
+- [ ] Implement topological scheduling, parallel independent tasks, bounded concurrency, priorities and backpressure.
+- [ ] Implement sequential and non-speculative parallel baselines.
+- [ ] Implement speculative execution of eligible alternative branches with isolated state and bounded budgets.
+- [ ] Implement confidence/cost-based speculation policy and cancellation of losing branches.
+- [ ] Validate branch outputs against typed contracts, deterministic rules and task-specific checks before commitment.
+- [ ] Prevent speculative branches from producing irreversible external side effects.
+- [ ] Detect read/write conflicts using versioned state and optimistic concurrency control or equivalent isolation.
+- [ ] Implement durable checkpoints, append-only execution events, replay and resume.
+- [ ] Implement idempotency keys, deduplication, bounded retries, exponential backoff and timeouts.
+- [ ] Implement transactional outbox and saga-style compensation for supported external operations.
+- [ ] Handle ambiguous external outcomes through reconciliation or human review; never claim universal exactly-once execution or rollback.
+- [ ] Implement worker leases, heartbeat monitoring, fencing tokens and stale-worker rejection.
+- [ ] Recover from worker crashes, duplicate delivery, lost acknowledgements, database interruptions and coordinator restarts.
+- [ ] Support cancellation, dead-letter queues, manual recovery and approval gates.
+- [ ] Enforce token, cost, time, recursion, tool-call and compute budgets.
+
+## 5. GenAI and agentic AI
+
+- [ ] Implement structured planning, execution, validation and replanning roles.
+- [ ] Provide model adapters, structured outputs, tool calling and model-specific capability checks.
+- [ ] Treat model outputs as untrusted; validate all tool arguments outside the model.
+- [ ] Implement bounded replanning and fallback when plans fail validation.
+- [ ] Track prompt/model versions, token usage, latency and estimated costs.
+- [ ] Implement context limits, execution memory and provenance for decisions and tool results.
+- [ ] Prevent secrets and unauthorized tenant data from entering model context.
+- [ ] Implement MCP integration with approved servers and least-privilege tool scopes if included in scope.
+- [ ] Require explicit human approval for high-impact or irreversible actions.
+
+## 6. Backend and data layer
+
+- [ ] Implement authenticated APIs for workflow creation, execution, status, cancellation, retry, approval and audit history.
+- [ ] Implement pagination, request limits, consistent errors and OpenAPI documentation.
+- [ ] Create migrations, constraints, foreign keys, indexes and tenant-aware queries.
+- [ ] Persist workflow versions, task attempts, checkpoints, tool calls, approvals, budgets and audit events.
+- [ ] Define PostgreSQL as authoritative state; ensure Redis loss does not silently corrupt execution state.
+- [ ] Test transaction isolation, concurrent updates and queue/database consistency.
+- [ ] Implement retention, deletion, backup and tested restore procedures.
+
+## 7. Frontend
+
+- [ ] Implement login, project/workflow management and execution dashboard.
+- [ ] Provide interactive DAG visualization with live node states and speculative branches.
+- [ ] Display timelines, retries, checkpoints, validation, compensation and failure details.
+- [ ] Provide approval, cancellation and recovery controls with authorization enforced server-side.
+- [ ] Display token/cost usage, latency, throughput and benchmark comparisons.
+- [ ] Implement accessible keyboard navigation, responsive layouts, loading/error/empty states and safe rendering of untrusted content.
+- [ ] Authenticate real-time connections and prevent cross-tenant event leakage.
+
+## 8. Security checklist
+
+### Identity and access
+- [ ] Implement secure authentication using established libraries or OIDC; hash local passwords with Argon2id if applicable.
+- [ ] Enforce server-side RBAC, object-level authorization and tenant isolation on every endpoint, worker and tool operation.
+- [ ] Test IDOR/BOLA, privilege escalation, session fixation, token expiry/revocation and account enumeration.
+- [ ] Protect cookies with Secure, HttpOnly and appropriate SameSite settings; implement CSRF protection where cookie authentication is used.
+- [ ] Rate-limit authentication and sensitive operations; restrict CORS to approved origins.
+
+### Injection and application security
+- [ ] Use parameterized SQL/ORM queries; allowlist dynamic identifiers; prohibit untrusted raw SQL interpolation.
+- [ ] Validate input types, lengths, ranges, content types and request sizes.
+- [ ] Prevent stored/reflected/DOM XSS through contextual escaping, sanitization and CSP.
+- [ ] Prevent command, template, expression, header and log injection; avoid shell execution and unsafe eval/exec.
+- [ ] Prevent path traversal, unsafe deserialization, XXE (if XML supported), malicious uploads and archive bombs.
+- [ ] Prevent SSRF using destination allowlists, redirect validation, DNS/IP checks and network egress restrictions; block metadata and internal endpoints by default.
+- [ ] Protect against mass assignment, insecure redirects, request flooding and resource exhaustion.
+- [ ] Configure HTTPS, security headers and safe production error responses.
+
+### Agent and tool security
+- [ ] Threat-model direct/indirect prompt injection, tool poisoning, memory poisoning, data exfiltration and excessive agency.
+- [ ] Treat documents, webpages, retrieved content, MCP responses and model outputs as untrusted data, not privileged instructions.
+- [ ] Enforce tool authorization and argument validation independently of prompts; fail closed on policy violations.
+- [ ] Bind approvals to exact tool arguments, identity and expiry; prevent approval replay and post-approval mutation.
+- [ ] Use read-only tools by default; isolate speculative execution and block unauthorized network/filesystem access.
+- [ ] Disable arbitrary code execution by default. If required, use hardened isolated sandboxes with resource quotas, restricted egress, no host mounts or Docker socket, and no production credentials.
+- [ ] Test malicious tool outputs, cross-agent data leakage, recursive tool calls and attempts to bypass approvals.
+- [ ] Implement emergency stop, per-tenant quotas and credential revocation.
+
+### Infrastructure and supply chain
+- [ ] Store secrets outside source control; rotate credentials and redact logs/traces.
+- [ ] Use least-privilege database/service accounts, private networks and encrypted transport/storage where applicable.
+- [ ] Run containers as non-root, drop unnecessary capabilities and restrict writable filesystems.
+- [ ] Pin dependencies and container images; generate SBOM and scan for vulnerable packages, images and leaked secrets.
+- [ ] Configure CI permissions, protected branches and reviewed releases.
+- [ ] Define vulnerability reporting, patching and incident response procedures.
+- [ ] Map controls to OWASP ASVS, OWASP API Security Top 10 and OWASP GenAI Security guidance; record applicability and evidence.
+- [ ] Run Bandit, pip-audit, secret scanning, frontend dependency scanning, container scanning and authorized OWASP ZAP testing in staging.
+- [ ] Manually review authorization, transaction handling, tool isolation and trust boundaries; scanners alone are insufficient.
+
+## 9. Testing and reliability
+
+- [ ] Unit tests for scheduler, planner validation, state machine, conflict detection, budgets and compensation.
+- [ ] Integration tests using real PostgreSQL, Redis and workers in isolated environments.
+- [ ] End-to-end tests for normal execution, speculative execution, approval, failure and recovery.
+- [ ] Property-based tests for DAG ordering, state invariants and idempotency.
+- [ ] Fault-injection tests for crashes before/after commit, duplicate messages, timeouts, network partitions and partial external success.
+- [ ] Verify that losing branches never commit effects and stale workers cannot commit.
+- [ ] Verify restart recovery, backup restoration and reconciliation of uncertain outcomes.
+- [ ] Run security regression tests for all applicable threats in Section 8.
+- [ ] Run load, stress and soak tests; measure queue growth, memory leaks and resource limits.
+- [ ] Target at least 85% overall backend coverage and 95% for critical scheduler, authorization and commit modules; review uncovered branches.
+- [ ] Ensure CI blocks merges on failed tests, linting, type checks and unresolved critical/high security findings.
+
+## 10. Research and benchmarking
+
+- [ ] Conduct literature review covering speculative agent execution, DAG scheduling, durable workflows, sagas and agent reliability; compare related systems such as Temporal, LangGraph and Ray where relevant.
+- [ ] Verify research gap and formulate testable hypotheses; do not claim novelty before comparison.
+- [ ] Candidate contributions: budget-aware speculative scheduling, conflict-safe branch commitment and checkpoint-based agent recovery.
+- [ ] Implement equivalent sequential, parallel non-speculative and proposed speculative baselines.
+- [ ] Create reproducible workloads: read-only research, data transformation, multi-tool workflows and simulated transactional operations.
+- [ ] Evaluate task success, p50/p95 latency, throughput, token/cost overhead, recovery time, re-execution rate, duplicate effects and resource consumption.
+- [ ] Compare equivalent workloads, models, budgets and hardware; record seeds and repeated trials with uncertainty intervals.
+- [ ] Perform ablations for speculation policy, checkpointing and conflict detection.
+- [ ] Report negative results, trade-offs, failure cases and limitations; do not fabricate improvements.
+- [ ] Publish benchmark scripts, anonymized datasets, configurations, raw results and reproducible plots.
+
+## 11. Observability and deployment
+
+- [ ] Implement correlated structured logs, traces, metrics and audit records with sensitive-data redaction.
+- [ ] Monitor queue depth, worker health, execution errors, latency, cost and recovery events.
+- [ ] Configure health/readiness endpoints, alerts, resource limits and graceful shutdown.
+- [ ] Provide reproducible Docker Compose setup, environment template without secrets and migration commands.
+- [ ] Separate development, test and production configurations; disable debug mode in production.
+- [ ] Implement CI/CD, deployment smoke tests and rollback procedure.
+- [ ] Demonstrate operation on a clean machine using documented setup steps.
+
+## 12. Demonstration and documentation
+
+- [ ] Demo 1: read-only multi-source investigation with speculative branches and validated winner selection.
+- [ ] Demo 2: data transformation workflow with injected worker failure and checkpoint recovery.
+- [ ] Demo 3: simulated multi-service transaction with compensation, approval and uncertain-outcome reconciliation.
+- [ ] Demo 4: blocked unauthorized tool call and prompt-injection attempt.
+- [ ] Provide API reference, architecture documentation, threat model, test report, benchmark report, deployment guide and troubleshooting guide.
+- [ ] Prepare project report, literature survey, presentation, demo recording and limitations section.
+- [ ] Include license, third-party attribution and dataset usage permissions.
+
+## 13. Definition of done — release gates
+
+- [ ] All applicable mandatory checklist items implemented and linked to code, tests or evidence; exclusions explicitly justified.
+- [ ] All four demos reproducible from a clean installation.
+- [ ] All CI tests pass; coverage targets met or exceptions documented and reviewed.
+- [ ] No known unresolved critical/high security findings; remaining risks documented and accepted by project reviewers.
+- [ ] Authorization, tenant isolation, injection defenses and agent tool restrictions independently reviewed.
+- [ ] No unauthorized speculative side effects or duplicate committed effects in supported test scenarios.
+- [ ] Recovery and backup/restore verified under documented failure assumptions.
+- [ ] Benchmark results reproducible, including cost/performance trade-offs against baselines.
+- [ ] Research claims supported by experiments and literature; no unsupported guarantees.
+- [ ] Versioned release, documentation and final review evidence complete.
+
+## 14. Implementation order
+
+- [ ] Phase 1: requirements, threat model, literature review and repository setup.
+- [ ] Phase 2: durable DAG runtime and sequential/parallel baselines.
+- [ ] Phase 3: LLM planning, tool gateway and policy enforcement.
+- [ ] Phase 4: speculative scheduling, commit protocol and recovery.
+- [ ] Phase 5: full-stack dashboard and observability.
+- [ ] Phase 6: adversarial testing, fault injection, benchmarking and deployment.
+- [ ] Phase 7: research report, reproducibility package and release review.
+
+## Scope and limitations
+
+This is a proposed implementation checklist, not evidence of completed work. Technology choices and coverage targets are provisional. Start with a single-node deployment with distributed workers and simulated or reversible tools; extend only after correctness is demonstrated. External services may not support idempotency or compensation, so universal atomicity and exactly-once execution cannot be guaranteed. No checklist or security scan can prove the absence of all vulnerabilities; security is an ongoing process of testing, review, patching and risk management.

@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.6.1] - 2026-12-21 — Prompt 8 Verification, Deadlock Fix, 7/7 Fault Drills & 450-Trial Matched Benchmark
+
+### Fixed
+- `CommitCoordinator` concurrent speculative fencing bug (sibling attempt lease token blocked legitimate lower-token winner).
+- `CommitCoordinator` lock-inversion deadlock (`TaskAttempt -> TaskExecution -> sibling`) resolved via strict hierarchical lock order (`TaskExecution -> TaskAttempt`).
+- Speculative sibling lost-race handling now returns `CommitResult(committed=False, reason="spec_group_already_won")` cleanly instead of raising `InvalidStateTransitionError`.
+- Corrected premature speculative break-even claim in `BENCHMARKS.md` and `CONTINUATION.md`; updated `BenchmarksPage` subtitle to explicitly label modeled vs measured suites.
+
+### Added
+- `tests/unit/test_prompt8_planner_and_ollama.py`, `tests/integration/test_prompt8_critical_branches.py` (`109/109` passing; `91.14%` stmts, `75.25%` branches, `88.71%` combined).
+- `scripts/analyze_coverage.py`, `scripts/prompt8_fault_drills.py` (`7/7` PASS), `scripts/prompt8_verify_all_7_demos.py` (`7/7` PASS).
+- `benchmarks/prompt8_matched_5policy_bench.py` (`450` paired real-PG trials across 5 policies × 3 workloads).
+- `docs/development/Prompt_08_Phase_6_Closure.md`, `docs/evidence/PHASE_06_EVIDENCE_INDEX.md`, and Phase 7 drafts under `docs/phase7/`.
+
 ## [0.6.0] - 2026-12-21 — Phase 6 Integration, Zero-CVE Chainguard Frontend, Live Ollama E2E & Fault Drills
 
 ### Fixed / Hardened

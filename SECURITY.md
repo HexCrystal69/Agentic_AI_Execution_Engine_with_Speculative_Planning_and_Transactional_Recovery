@@ -141,4 +141,5 @@ Only items below are currently implemented in code and tested locally:
   - **Live fault-injection verified:** Redis 8 stop/start (`live=200`, `ready=503` → `ok`), hardened PG 16 backup/restore (`28/28` tables).
   - **Network isolation verified:** Compose `internal: true` blocks container access to host Ollama unless explicitly bridged.
 - **Exact Coverage.py report (`reports/coverage.json`):** `90.32%` statements (`4,070/4,506`), **`74.38%` branches (`604/812`)**, **`87.89%` combined** (`104/104` passed).
-- **Remaining open security/QA items:** OWASP ZAP DAST, Trivy independent container scan, Playwright E2E/a11y, remote GitHub Actions CI, and lifting remaining critical modules toward `95%` branch coverage.
+- **Public `/metrics` Finding (Prompt 8 Audit):** `/metrics` is currently unauthenticated for local Prometheus scraping (`127.0.0.1:8080/metrics`). Restrict to internal monitoring network or bearer auth before any internet-facing deployment.
+- **Remaining open security/QA items:** OWASP ZAP DAST, Trivy independent container scan, Playwright E2E/a11y, remote GitHub Actions CI, and lifting `21` critical modules toward `95%` branch coverage.

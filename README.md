@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Phase 6 verified core complete (all 5 containers 0C/0H/0M/0L, live Ollama qwen3:8b E2E verified; paused before Phase 7) | Type: B.Tech final-year major project
+Status: Phase 6 core verified + Prompt 8 fixes (`109/109` tests, `7/7` fault drills, `7/7` demos, `450`-trial matched 5-policy PG benchmark; release gate open for Playwright/ZAP/Trivy/critical-branch coverage) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 

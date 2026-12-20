@@ -2,13 +2,15 @@
 
 | Req ID | Requirement | Implementation / Evidence | Status |
 |---|---|---|---|
-| P0–P3 Core | State machine, DAG validator, Auth/RBAC, durable runtime, tool gateway, SSRF, prompt guard, MCP | Commits `d540c48`..`57efc00` | Verified |
-| P4-B1 / P6-2 | **ALL 5 containers `0C / 0H / 0M / 0L`** (API, worker, PG `su-exec`, Redis 8, Chainguard distroless Nginx `8.8 MB`) | Docker Scout `0C/0H/0M/0L` across all 5 + `docs/sbom/*.spdx.json` | **Verified** (Trivy N/A) |
-| P4-B2 / P6-3 | **Live Ollama `qwen3:8b` end-to-end** (HTTP 500 schema bug + prompt shape bug fixed!) | `scripts/live_ollama_e2e.py`: `accepted=true`, `1108.43ms`, `status="committed"` | **Verified** |
-| P4-B3..B10 | Approvals, 5 policies, adaptive utility, OCC advisory lock, `CompensationRegistry`, checkpoints, 4 PG demos | `test_phase4_closure_and_phase5_apis.py` + `test_phase4_speculation_saga_and_api.py` | **Verified** |
-| P4-B11..B12 / P6-12 | Measured vs modeled benchmarks audited; live `n=10` Ollama `qwen3:8b` benchmark added | `phase6_live_ollama_plan.jsonl` (`100%` valid, `1066.87ms` median, `±9.94ms` CI95) | **Verified** (clearly labeled) |
-| P6-4 | Interactive `DagEditor` (cycle detect, undo/redo, import/export, validate, save) & header-only authenticated SSE | `frontend/src/components/DagEditor.tsx`, `frontend/src/lib/sse.ts`, `Pages.tsx` | **Verified** (Vitest `8/8`) |
-| P6-6 | Exact Coverage.py JSON & HTML report resolving statement/branch discrepancy | `reports/coverage.json`: **`90.32%` stmts, `74.38%` branches, `87.89%` combined** (`104/104` passed) | **Verified** (critical `95%` gap open) |
-| P6-10 | Real Redis 8 stop/start (`live=200`, `ready=503` → `ok`) & hardened PG 16 backup/restore (`28/28` tables) | Verified live against running 5-service stack | **Verified** |
-| P6-11 | Live proxied API load probe (`n=30`) | `p50=11.17ms`, `p95=12.52ms`, `p99=81.19ms` via Chainguard Nginx | **Verified** (pilot) |
-| P6-7 / P6-9 | Playwright E2E, axe/WCAG automation, OWASP ZAP DAST, browser screenshots | Pending Phase 7 / dedicated tool install | Pending |
+| P0–P3 Core | State machine, DAG validator, Auth/RBAC, durable runtime, tool gateway, SSRF, prompt guard, MCP | Commits `d540c48`..`57efc00` | PASS |
+| P4-B1 / P6-2 | All 5 deployment images `0C / 0H / 0M / 0L` (API, worker, PG `su-exec`, Redis 8, Chainguard Nginx `8.8 MB`) | Docker Scout `0C/0H/0M/0L` across deployed images + `docs/sbom/*.spdx.json` | PASS (Trivy NOT RUN) |
+| P4-B2 / P6-3 | Live Ollama `qwen3:8b` planning → PG commit (`$defs`/`$ref` + JSON prompt shape fixes) | `scripts/live_ollama_e2e.py` *(labeled direct-runtime PG, NOT browser+Celery E2E)* | PASS (direct-runtime) |
+| P4-B3..B10 / P8-3 | Approvals, 5 policies, adaptive utility, OCC advisory lock, `CompensationRegistry`, checkpoints, **7 demos** | `reports/prompt8_7_demos.json` (`7/7` PASS, direct-runtime PG / simulated external services) | PASS (direct-runtime) |
+| P8-1 | Fresh post-fix backend coverage JSON/HTML + critical-module branch audit | `reports/coverage.json` (`109/109` PASS: **`91.14%` stmts, `75.25%` branches, `88.71%` combined**) + `scripts/analyze_coverage.py` | PARTIAL (`21` critical < `95%` br) |
+| P8-4 | Real PG fault drills + `CommitCoordinator` concurrency fixes (fencing, deadlock, lost-sibling race) | `reports/prompt8_fault_drills.json` (`7/7` PASS), Semgrep `0`, Bandit `0`, Mypy `0`, Ruff `0` | PASS |
+| P8-5 | Corrected break-even claim + matched paired 5-policy REAL PG benchmark (`n=30` × 3 workloads = `450` trials) | `benchmarks/raw/prompt8_matched_5policy_{trials,summary}.jsonl`, `BENCHMARKS.md` | PASS (honest inconclusive result!) |
+| P6-4 | Interactive `DagEditor`, header-only SSE, honest modeled-suite label on `BenchmarksPage` | `frontend/src/components/DagEditor.tsx`, `lib/sse.ts`, `Pages.tsx`, Vitest `8/8`, build `3.98s` | PASS (unit/build) |
+| P6-10 | Redis 8 stop/start (`live=200`, `ready=503` → `ok`) & hardened PG 16 backup/restore (`28/28` tables) | Verified live against 5-service stack | PASS (deep restore NOT RUN) |
+| P6-11 | Live proxied `/health/ready` probe (`n=30`) | `p50=11.17ms`, `p95=12.52ms`, `p99=81.19ms` *(health check only — NOT workflow load/soak)* | PASS (health check only) |
+| P8-2 / P8-3 / P8-4 | Playwright E2E, axe/WCAG, screenshots, browser→Ollama→Celery trace, Trivy, OWASP ZAP, `@vitest/coverage-v8`, remote CI | Tools not installed / deferred | NOT RUN |
+| P8-6 | Evidence index + Phase 7 draft artifacts | `docs/evidence/PHASE_06_EVIDENCE_INDEX.md`, `docs/phase7/*.md` | PASS (drafts) |

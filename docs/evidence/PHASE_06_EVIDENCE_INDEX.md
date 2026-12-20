@@ -1,0 +1,25 @@
+# Phase 6 Local Evidence Index
+
+**Tested Source Baseline:** `e39540e` + Prompt 8 fixes (`CommitCoordinator` concurrent speculative fencing, deadlock-free lock ordering, sibling-lost race handling, regression tests, honest benchmark labeling)  
+**Policy:** No secrets, tokens, or `.env` values are referenced or stored in Git.
+
+| Category | Artifact Path | What It Proves |
+|---|---|---|
+| Backend Coverage (JSON) | `reports/coverage.json` | Exact statement, branch, partial-branch, and combined coverage from Python `3.12.16` + PG 16 + Redis 8 |
+| Backend Coverage (HTML) | `reports/htmlcov/` *(gitignored)* | Line-by-line & branch-by-branch interactive HTML report |
+| Critical-Module Branch Audit | `scripts/analyze_coverage.py` | Prints exact `covered_branches/num_branches`, partial, and missing branches per critical module |
+| All 7 Demonstrations | `reports/prompt8_7_demos.json` | `7/7` PASS across Phase 3 (3) & Phase 4 (4) direct-runtime PG demos with execution IDs & invariants |
+| Real PG Fault Injection | `reports/prompt8_fault_drills.json` | `7/7` PASS: concurrent winners (0 deadlocks, 1 winner), stale fence rejection, duplicate commit idempotency, outbox crash/redelivery, corrupt checkpoint fallback, compensation uncertain/reconcile-once, coordinator restart durability |
+| Live Ollama `qwen3:8b` E2E | `scripts/live_ollama_e2e.py` | Direct-runtime live `qwen3:8b` planning → PG `WorkflowVersion` → `DurableDagRuntime` commit (clearly labeled direct-runtime, NOT browser+Celery E2E) |
+| Live Ollama Planning Bench | `benchmarks/raw/phase6_live_ollama_plan.jsonl` | `n=10` (+1 warm-up) live `qwen3:8b` planning latency (`1,069.16 ms` mean, `10/10` valid plans; NOT a speedup claim) |
+| Fair Matched 5-Policy Bench | `benchmarks/raw/prompt8_matched_5policy_trials.jsonl` & `prompt8_matched_5policy_summary.jsonl` | `450` real PostgreSQL trials (`30` pairs × `3` workloads × `5` policies), counterbalanced, paired `parallel - adaptive` CI |
+| Modeled Scheduling/Ablation | `benchmarks/raw/phase4_fair_policies.jsonl` & `phase4_ablations.jsonl` | Measured scheduling overhead (`n=30`) + **modeled** E2E latency (explicitly NOT live runtime E2E) |
+| Container SBOMs | `docs/sbom/{api,postgres-hardened,redis-hardened,frontend}.spdx.json` | SPDX package manifests across hardened Alpine/Chainguard/scratch images |
+| Prompt 8 Spec | `docs/development/Prompt_08_Phase_6_Closure.md` | Persisted continuation & verification requirements |
+
+## Reproducible Commands
+- Backend suite & coverage: `docker run --rm --env-file .env --network <internal> -v "$PWD:/workspace" -w /workspace -e PYTHONPATH=/workspace/backend/src agent-engine-dev:local sh -c 'export TEST_DATABASE_URL="postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}"; export DATABASE_URL="${TEST_DATABASE_URL}"; export REDIS_URL="redis://:${REDIS_PASSWORD}@redis:6379/0"; python -m pytest --cov=agent_engine --cov-branch --cov-report=json:reports/coverage.json --cov-report=html:reports/htmlcov --cov-fail-under=85 && python scripts/analyze_coverage.py'`
+- Fault drills: `python scripts/prompt8_fault_drills.py`
+- All 7 demos: `python scripts/prompt8_verify_all_7_demos.py`
+- Matched 5-policy PG benchmark: `python benchmarks/prompt8_matched_5policy_bench.py`
+- Frontend: `npm.cmd --prefix frontend run typecheck; npm.cmd --prefix frontend run test; npm.cmd --prefix frontend run build`

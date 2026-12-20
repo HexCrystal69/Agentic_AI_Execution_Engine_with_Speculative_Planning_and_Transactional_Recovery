@@ -99,6 +99,32 @@ class CommitCoordinator:
                 "INV-08 violation: irreversible external commit requires verified bound approval."
             )
 
+        # Determine parent task_execution_id without locking the attempt first, then ALWAYS
+        # lock TaskExecution BEFORE TaskAttempt (strict hierarchical lock ordering prevents
+        # deadlocks when two speculative siblings race to commit and cancel each other).
+        task_exec_id = (
+            await self._session.execute(
+                select(TaskAttempt.task_execution_id).where(
+                    TaskAttempt.id == attempt_id,
+                    TaskAttempt.tenant_id == tenant_id,
+                    TaskAttempt.execution_id == execution_id,
+                )
+            )
+        ).scalar_one_or_none()
+        if task_exec_id is None:
+            raise LookupError(f"Task attempt {attempt_id} not found for tenant {tenant_id}.")
+
+        task = (
+            await self._session.execute(
+                select(TaskExecution)
+                .where(
+                    TaskExecution.id == task_exec_id,
+                    TaskExecution.tenant_id == tenant_id,
+                )
+                .with_for_update()
+            )
+        ).scalar_one()
+
         # Lock task attempt and verify monotonic fencing token (INV-04).
         attempt = (
             await self._session.execute(
@@ -118,18 +144,14 @@ class CommitCoordinator:
                 f"Stale fencing token {fencing_token}; authoritative token is "
                 f"{attempt.fencing_token}."
             )
-
-        task = (
-            await self._session.execute(
-                select(TaskExecution)
-                .where(
-                    TaskExecution.id == attempt.task_execution_id,
-                    TaskExecution.tenant_id == tenant_id,
-                )
-                .with_for_update()
-            )
-        ).scalar_one()
-        if task.current_fencing_token > fencing_token:
+        # For non-speculative attempts, enforce task-level monotonic fencing (INV-04).
+        # For speculative sibling attempts running concurrently in the same spec_group_id,
+        # each branch validates against its own attempt.fencing_token above while the
+        # FOR UPDATE task lock + spec_group single-winner check below enforce uniqueness.
+        is_concurrent_spec_branch = bool(
+            attempt.is_speculative and spec_group_id and attempt.spec_group_id == spec_group_id
+        )
+        if not is_concurrent_spec_branch and task.current_fencing_token > fencing_token:
             raise StaleWorkerCommitError(
                 f"Task {task.node_id} already fenced at {task.current_fencing_token} "
                 f"(attempt presented {fencing_token})."
@@ -147,6 +169,18 @@ class CommitCoordinator:
                 new_versions={},
                 cancelled_siblings=0,
                 reason="idempotent_already_committed",
+            )
+        if current_state == ExecutionState.CANCELLED and is_concurrent_spec_branch:
+            # Sibling already won while this speculative attempt waited on the task lock.
+            return CommitResult(
+                committed=False,
+                conflict_report=None,
+                attempt_id=attempt.id,
+                node_id=attempt.node_id,
+                fencing_token=fencing_token,
+                new_versions={},
+                cancelled_siblings=0,
+                reason="spec_group_already_won",
             )
         if current_state in {ExecutionState.RUNNING, ExecutionState.SPECULATIVE}:
             assert_transition(current_state, ExecutionState.VALIDATED)

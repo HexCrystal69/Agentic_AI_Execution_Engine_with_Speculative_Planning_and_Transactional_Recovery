@@ -15,10 +15,41 @@
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | `live_ollama_qwen3_8b_2node_plan` | 1 | 10 | **1.00 (10/10)** | 1069.16 | 1066.87 | 1095.34 | ±9.94 | 370.0 | `$0.00` |
 
-**Live Break-Even Insight:** Real `qwen3:8b` planning latency (`~1,069 ms`) is **~9× larger** than the measured durable PostgreSQL commit overhead (`~120 ms` in Section 3), confirming that speculative execution clears the break-even threshold for real LLM-backed steps.
+**Corrected Research Note (Prompt 8 Audit):** The `~1,069 ms` average above measures **local Ollama `qwen3:8b` plan generation only** (`10/10` valid plans). It does **NOT** establish a speculative execution speedup or break-even threshold: (1) planning may be a shared stage across all five execution policies, and (2) the earlier `~120 ms` commit-overhead estimate came from unlike workloads. Actual matched, paired, live 5-policy runtime comparisons are required before claiming any break-even point or speedup.
 
-### Live Proxied API Load Probe (`n=30`, Chainguard Nginx → FastAPI → PG 16 + Redis 8)
-- `GET http://127.0.0.1:8080/health/ready`: **`p50=11.17 ms`**, **`p95=12.52 ms`**, **`p99=81.19 ms`**, `max=81.19 ms`.
+### Live Proxied API Health-Check Probe (`n=30`, Chainguard Nginx → FastAPI → PG 16 + Redis 8)
+- `GET http://127.0.0.1:8080/health/ready`: **`p50=11.17 ms`**, **`p95=12.52 ms`**, **`p99=81.19 ms`**, `max=81.19 ms` *(health check probe only — NOT a workflow load/soak test)*.
+
+---
+
+## 1B. Prompt 8 Matched, Paired, Counterbalanced 5-Policy REAL PostgreSQL Benchmark (`n=30` Pairs × 3 Workloads = 450 Trials)
+
+- **Command:** `python benchmarks/prompt8_matched_5policy_bench.py` (real isolated PostgreSQL `Workflow`/`Task`/`Attempt`/`Lease`/`SpeculationBranch`/`OCC`/`Outbox` rows per trial; `3` warm-ups excluded; cyclic policy counterbalancing; resumable JSONL).
+- **Raw Output:** `benchmarks/raw/prompt8_matched_5policy_trials.jsonl` (`450` rows) & `benchmarks/raw/prompt8_matched_5policy_summary.jsonl` (`18` rows).
+- **Category:** **MEASURED FIXED-PLAN SCHEDULER + REAL POSTGRESQL DURABLE COMMIT** *(excludes shared planning time so savings are never misattributed to speculation).*
+- **Primary Comparator:** `parallel` (`paired_diff = parallel_ms - adaptive_ms`; positive favors `speculative_adaptive`).
+
+| Workload | Policy | Pairs | Valid% | Mean (ms) | Median (ms) | p95 (ms) | 95% CI (± ms) | Mean Wasted Cost | Conflicts |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `competing_alt_slow` (160/60 ms) | `sequential` | 30 | 100% | 282.00 | 275.66 | 335.93 | ±11.10 | 2.2 | 0 |
+| `competing_alt_slow` (160/60 ms) | `parallel` | 30 | 100% | 282.70 | 266.71 | 333.94 | ±10.93 | 2.2 | 0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_fixed` | 30 | 100% | 282.89 | 273.52 | 407.16 | ±15.75 | 6.0 | 0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_confidence` | 30 | 100% | 279.83 | 263.37 | 329.37 | ±19.89 | 6.0 | 0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_adaptive` | 30 | 100% | 281.33 | 267.38 | 425.08 | ±15.55 | 6.0 | 0 |
+| `skip_short_task` (15/15 ms) | `sequential` | 30 | 100% | 122.45 | 109.78 | 241.21 | ±14.25 | 0.0 | 0 |
+| `skip_short_task` (15/15 ms) | `parallel` | 30 | 100% | 109.73 | 108.70 | 123.90 | ±3.83 | 0.0 | 0 |
+| `skip_short_task` (15/15 ms) | `speculative_fixed` | 30 | 100% | 123.88 | 117.11 | 212.78 | ±11.67 | 6.0 | 0 |
+| `skip_short_task` (15/15 ms) | `speculative_confidence` | 30 | 100% | 126.94 | 119.05 | 263.28 | ±15.19 | 6.0 | 0 |
+| `skip_short_task` (15/15 ms) | `speculative_adaptive` | 30 | 100% | **106.60** | **108.05** | 130.64 | ±5.31 | **0.0** | 0 |
+| `tight_budget_low_conf` (120/55 ms) | `parallel` | 30 | 100% | 297.93 | 260.63 | 641.57 | ±46.03 | 1.4 | 0 |
+| `tight_budget_low_conf` (120/55 ms) | `speculative_fixed` | 30 | 100% | 318.94 | 263.42 | 678.54 | ±52.63 | 1.4 | 0 |
+| `tight_budget_low_conf` (120/55 ms) | `speculative_confidence` | 30 | 100% | 299.76 | 255.45 | 617.45 | ±43.29 | 1.4 | 0 |
+| `tight_budget_low_conf` (120/55 ms) | `speculative_adaptive` | 30 | 100% | 304.10 | 286.70 | 512.92 | ±39.36 | 1.4 | 0 |
+
+**Paired Differences (`parallel - adaptive`, `n=30/30` pairs, `0` timeouts):**
+- **`competing_alt_slow`:** mean **`+1.37 ± 18.65 ms`** (`median -0.50 ms`, `p95 +70.45 ms`) → **INCONCLUSIVE** (`favors_adaptive: false`). Current `SpeculativeExecutionRuntime` uses `asyncio.gather()`, waiting for the slow `160 ms` primary branch even after the `60 ms` alternative completes; early winner cancellation (`FIRST_COMPLETED`) is required to capture latency wins here.
+- **`skip_short_task`:** mean **`+3.13 ± 4.39 ms`** (`median +0.77 ms`) → **Neutral vs `parallel`, WIN vs naive speculation**: `speculative_adaptive` automatically skipped unnecessary speculation, eliminating **100% of wasted cost (`6.0 → 0.0`)** and saving `~17–20 ms` vs `speculative_fixed`/`speculative_confidence`.
+- **`tight_budget_low_conf`:** mean **`-6.17 ± 51.01 ms`** (`median +2.07 ms`) → **Equivalent fallback** (`wasted_cost = 1.4` across all policies).
 
 ---
 

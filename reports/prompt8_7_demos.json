@@ -1,0 +1,93 @@
+{
+  "demos": [
+    {
+      "demo": "demo1_data_quality",
+      "execution_id": "75fc7ace-a51c-457b-b1b1-236650252555",
+      "status": "committed",
+      "execution_path": "direct_runtime_pg_gateway",
+      "expected_invariant": "parallel read-only analysis + merge committed",
+      "passed": true
+    },
+    {
+      "demo": "demo2_research_replan",
+      "execution_id": "95d48c7f-f190-456f-9eec-54c164224056",
+      "status": "committed",
+      "replanned": true,
+      "execution_path": "direct_runtime_pg_gateway_simulated_outage",
+      "expected_invariant": "source outage falls back cleanly and commits",
+      "passed": true
+    },
+    {
+      "demo": "demo3_approval_gated_transform",
+      "execution_id": "5a78bbb0-487d-4a6d-97b9-f1828af5b04f",
+      "tampered_blocked": true,
+      "output_rows": 2,
+      "replay_blocked": true,
+      "execution_path": "direct_runtime_pg_gateway_hmac_approval",
+      "expected_invariant": "tampered & replayed approvals blocked; valid executes once",
+      "passed": true
+    },
+    {
+      "demo": "phase4_demo1_speculative_research",
+      "execution_id": "22058ef1-f217-4039-a33c-74c2886c8db7",
+      "winner": "focused",
+      "committed": true,
+      "cancelled_siblings": 1,
+      "wasted_cost": 5.0,
+      "execution_path": "direct_speculative_runtime_pg",
+      "expected_invariant": "winner committed & losing sibling pruned atomically",
+      "passed": true
+    },
+    {
+      "demo": "phase4_demo2_conflict_safe_transform",
+      "execution_id": "11c0989d-c74e-42c1-acde-6936cdaa70f3",
+      "tx_a_committed": true,
+      "tx_b_committed": false,
+      "tx_b_reason": "occ_conflict",
+      "conflicting_keys": [
+        "dataset_v"
+      ],
+      "execution_path": "direct_commit_coordinator_pg_occ",
+      "expected_invariant": "first writer commits; concurrent second aborts occ_conflict",
+      "passed": true
+    },
+    {
+      "demo": "phase4_demo3_crash_recovery",
+      "execution_id": "eb6a65fa-9d5e-4cfd-a5fe-3e2d67f4f83b",
+      "stale_worker_blocked": true,
+      "corrupted_skipped": 1,
+      "preserved_nodes": [
+        "load"
+      ],
+      "rerun_nodes": [
+        "analyze",
+        "report"
+      ],
+      "execution_path": "direct_checkpoint_recovery_pg",
+      "expected_invariant": "stale worker blocked, corrupt cp skipped, load preserved",
+      "passed": true
+    },
+    {
+      "demo": "phase4_demo4_saga_compensation",
+      "execution_id": "280fea0c-87de-4499-85a9-b38d0b444f57",
+      "compensated": [
+        "stage",
+        "reserve",
+        "debit"
+      ],
+      "uncertain": [],
+      "restored_balance": 500.0,
+      "restored_inventory": 0,
+      "shipment_staged": false,
+      "compensation_order": [
+        "shipment:stage",
+        "inventory:reserve",
+        "ledger:debit"
+      ],
+      "execution_path": "direct_saga_registry_simulated_services_pg",
+      "expected_invariant": "reverse compensation restores balance=500, inventory=0, staged=False",
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}

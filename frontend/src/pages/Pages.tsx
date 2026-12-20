@@ -566,7 +566,7 @@ export function BenchmarksPage() {
   const chartData = fair.filter((r) => r.latency_tier_ms === 1500 && r.conflict_prob === 0.05);
   return (
     <div>
-      <PageHeader title="Benchmarks & Research" desc="Real JSONL artifacts from benchmarks/raw/ (no hardcoded metrics)." />
+      <PageHeader title="Benchmarks & Research" desc="Real JSONL artifacts from benchmarks/raw/ (no hardcoded metrics). Modeled E2E rows are explicitly labeled separately from measured runtime trials." />
       <div className="mb-3 flex gap-2">
         <button
           type="button"

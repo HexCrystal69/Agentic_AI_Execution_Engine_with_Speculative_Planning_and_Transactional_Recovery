@@ -1,0 +1,73 @@
+{
+  "drills": [
+    {
+      "scenario": "concurrent_speculative_winners",
+      "execution_id": "a8471012-7c00-4924-8d60-4b1fd46c9512",
+      "committed_winners": 1,
+      "outcomes": [
+        "committed",
+        "spec_group_already_won"
+      ],
+      "duplicate_logical_effects": 0,
+      "recovery_ms": 471.96,
+      "passed": true
+    },
+    {
+      "scenario": "stale_worker_fencing_rejection",
+      "execution_id": "cd19c4c3-40dc-4a40-8e1e-0201f29d7ca5",
+      "stale_blocked": true,
+      "duplicate_logical_effects": 0,
+      "recovery_ms": 110.48,
+      "passed": true
+    },
+    {
+      "scenario": "duplicate_commit_delivery",
+      "execution_id": "cd19c4c3-40dc-4a40-8e1e-0201f29d7ca5",
+      "first_committed": true,
+      "second_reason": "idempotent_already_committed",
+      "state_rows": 1,
+      "duplicate_logical_effects": 0,
+      "recovery_ms": 104.86,
+      "passed": true
+    },
+    {
+      "scenario": "outbox_crash_and_redelivery",
+      "execution_id": "e1451a7e-3b66-4661-9c99-8fb49d9a2f7e",
+      "first_retried": 1,
+      "second_published": 1,
+      "delivered_count": 1,
+      "recovery_ms": 241.67,
+      "passed": true
+    },
+    {
+      "scenario": "corrupt_checkpoint_fallback",
+      "execution_id": "b14b4896-74df-44b7-bd23-291d06bbfcac",
+      "corrupted_skipped": 1,
+      "preserved_nodes": [
+        "a"
+      ],
+      "rerun_nodes": [
+        "b",
+        "c"
+      ],
+      "recovery_ms": 263.98,
+      "passed": true
+    },
+    {
+      "scenario": "compensation_uncertain_and_reconcile_once",
+      "execution_id": "6b2cc225-dea6-4ad7-80fb-27b02def9150",
+      "moved_uncertain": true,
+      "replay_blocked": true,
+      "recovery_ms": 119.26,
+      "passed": true
+    },
+    {
+      "scenario": "coordinator_restart_durability",
+      "execution_id": "a8471012-7c00-4924-8d60-4b1fd46c9512",
+      "persisted_exists": true,
+      "recovery_ms": 16.4,
+      "passed": true
+    }
+  ],
+  "all_passed": true
+}

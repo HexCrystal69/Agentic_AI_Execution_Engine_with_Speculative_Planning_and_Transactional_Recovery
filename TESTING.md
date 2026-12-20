@@ -38,6 +38,20 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Prompt 8 — Closure Verification, Concurrency Bug Fixes, 7/7 Demos, 7/7 Fault Drills & 450-Trial Matched Benchmark (2026-12-21)
+- **Fresh post-fix Coverage.py (`reports/coverage.json`, `reports/htmlcov/`, `scripts/analyze_coverage.py`):**
+  - **`109 passed, 0 failed, 2 upstream warnings in 51.47s`**
+  - **Statements:** `4,114 / 4,514` (**`91.14%`**, `missing=400`, `excluded=257`)
+  - **Branches:** `614 / 816` (**`75.25%`**, `partial=140`, `missing=202`)
+  - **Combined:** `4,728 / 5,330` (**`88.71%`**)
+  - `100%` branch coverage: `api/v1/approvals.py`, `commit/outbox.py`, `commit/occ.py`, `planner/planner.py`, `planner/roles.py`. `auth/permissions.py`: `N/A` (`0/0` branches). `21` critical modules remain below the `95%` branch target (tracked honestly in `CONTINUATION.md`).
+- **QA Gates:** `ruff format --check` (`105 files already formatted`), `ruff check` (`All checks passed!`), strict `mypy backend/src` (`72 source files`), `bandit` (`0` findings), `semgrep` on updated `coordinator.py` (`0` findings).
+- **Fault Injection (`scripts/prompt8_fault_drills.py` → `reports/prompt8_fault_drills.json`):** **`7/7` PASS** (caught & fixed 3 real production concurrency bugs in `CommitCoordinator`).
+- **Demonstrations (`scripts/prompt8_verify_all_7_demos.py` → `reports/prompt8_7_demos.json`):** **`7/7` PASS** (direct-runtime PG + simulated external services).
+- **Matched 5-policy benchmark (`benchmarks/prompt8_matched_5policy_bench.py`):** `450` raw real-PG trials + `18` summary rows (see [BENCHMARKS.md](BENCHMARKS.md)).
+- **Frontend:** `tsc --noEmit` (`0` errors), `vitest run` (`8/8` PASS), `vite build` (`3.98s`).
+- **Still NOT RUN:** Playwright E2E, axe/WCAG, Trivy, OWASP ZAP DAST, `@vitest/coverage-v8`, remote GitHub Actions CI.
+
 ### Phase 6 — Zero-CVE 5-Service Stack, Live Ollama E2E, Coverage JSON/HTML & Fault Drills (2026-12-21)
 - **All 5 containers `0C / 0H / 0M / 0L` (Docker Scout):** `api`, `worker`, `agent-engine-postgres:16-hardened`, `agent-engine-redis:8-hardened`, and `cgr.dev/chainguard/nginx` `frontend` (`8.8 MB`, `uid=65532`, read-only).
 - **Live Ollama `qwen3:8b` E2E (`scripts/live_ollama_e2e.py`):** `ollama_ready=true` → `live_plan: accepted=true, 1108.43ms, 377 tokens, rev 1` → PostgreSQL `WorkflowVersion` → `DurableDagRuntime` → **`status="committed"`**. (Caught & fixed 2 real bugs: `$defs`/`$ref` HTTP 500 in `ollama.py`, exact JSON shape in `planner.py`.)

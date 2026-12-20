@@ -103,10 +103,18 @@ class OllamaProvider(LLMProvider):
         if seed is not None:
             options["seed"] = seed
 
+        # Ollama's grammar compiler rejects complex nested $defs/$ref schemas (HTTP 500).
+        # Fall back to strict JSON object mode when $defs/$ref appear; Pydantic always
+        # validates the full schema outside the model afterwards.
+        raw_schema = dict(output_schema)
+        ollama_format: str | dict[str, Any] = (
+            "json" if ("$defs" in raw_schema or "$ref" in str(raw_schema)) else raw_schema
+        )
+
         payload: dict[str, Any] = {
             "model": self._model,
             "messages": messages,
-            "format": dict(output_schema),
+            "format": ollama_format,
             "stream": False,
             "think": False,
             "options": options,

@@ -38,6 +38,21 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Phase 6 — Zero-CVE 5-Service Stack, Live Ollama E2E, Coverage JSON/HTML & Fault Drills (2026-12-21)
+- **All 5 containers `0C / 0H / 0M / 0L` (Docker Scout):** `api`, `worker`, `agent-engine-postgres:16-hardened`, `agent-engine-redis:8-hardened`, and `cgr.dev/chainguard/nginx` `frontend` (`8.8 MB`, `uid=65532`, read-only).
+- **Live Ollama `qwen3:8b` E2E (`scripts/live_ollama_e2e.py`):** `ollama_ready=true` → `live_plan: accepted=true, 1108.43ms, 377 tokens, rev 1` → PostgreSQL `WorkflowVersion` → `DurableDagRuntime` → **`status="committed"`**. (Caught & fixed 2 real bugs: `$defs`/`$ref` HTTP 500 in `ollama.py`, exact JSON shape in `planner.py`.)
+- **Exact Coverage.py report (`reports/coverage.json`, `reports/htmlcov/`):**
+  - **`104 passed, 0 failed, 2 upstream warnings`**
+  - **Statements:** `4,070 / 4,506` (**`90.32%`**)
+  - **Branches:** `604 / 812` (**`74.38%`**) — *corrected earlier `BrPart` subtraction mistake*
+  - **Combined:** `4,674 / 5,318` (**`87.89%`**)
+- **QA Gates:** `ruff check` exit `0`, `mypy backend/src` strict exit `0` (`72` files), `bandit` exit `0` (`0` findings).
+- **Frontend (`frontend/`):** `tsc --noEmit` (`0` errors), `vite build` (`4.30s`), **`vitest run`: `8 passed` (`2` files: `App.test.tsx`, `phase6.test.tsx`)**.
+- **Fault Injection & Load Probes:**
+  - Redis 8 stop/start: outage `live=200`, `ready=503` → recovery `status=ok, pg=ok, redis=ok`.
+  - Hardened PostgreSQL 16 backup/restore: **`BACKUP_RESTORE_HARDENED_PG_OK orig=28 restored=28`**.
+  - Proxied `/health/ready` (`n=30`): **`p50=11.17ms`, `p95=12.52ms`, `p99=81.19ms`**.
+
 ### Phase 4 Closure & Phase 5 Core Full-Stack (2026-12-20)
 - **Backend static & SAST (`agent-engine-dev:local`, Python `3.12.16`):**
   - `ruff format --check`: **`97 files already formatted`** | `ruff check`: exit `0` | `mypy backend/src` (strict): **`Success: no issues found in 72 source files`** | `bandit`: exit `0` (`0` findings).

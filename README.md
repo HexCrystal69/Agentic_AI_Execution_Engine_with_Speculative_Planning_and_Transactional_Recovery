@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Phase 4 closed (core) | Phase 5 full-stack dashboard & observability core built & verified (paused prior to Playwright/ZAP/Phase 6) | Type: B.Tech final-year major project
+Status: Phase 6 verified core complete (all 5 containers 0C/0H/0M/0L, live Ollama qwen3:8b E2E verified; paused before Phase 7) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 
@@ -129,7 +129,7 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 - [ ] Property-based tests for DAG ordering, state invariants and idempotency.
 - [ ] Fault-injection tests for crashes before/after commit, duplicate messages, timeouts, network partitions and partial external success.
 - [ ] Verify that losing branches never commit effects and stale workers cannot commit.
-- [ ] Verify restart recovery, backup restoration and reconciliation of uncertain outcomes.
+- [x] Verify restart recovery, backup restoration and reconciliation of uncertain outcomes. *(Evidence: hardened PG 16 backup/restore `28/28` tables, Redis 8 stop/start drill `live=200/ready=503->ok`, `demo3` corrupted checkpoint skip + `/reconcile`)*
 - [ ] Run security regression tests for all applicable threats in Section 8.
 - [ ] Run load, stress and soak tests; measure queue growth, memory leaks and resource limits.
 - [ ] Target at least 85% overall backend coverage and 95% for critical scheduler, authorization and commit modules; review uncovered branches.

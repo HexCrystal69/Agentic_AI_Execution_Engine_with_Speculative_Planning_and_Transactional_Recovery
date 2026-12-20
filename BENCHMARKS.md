@@ -5,7 +5,26 @@
 
 ---
 
-## 1. Phase 4 Fair 5-Policy Comparison & 7-Variant Ablations (`n=30` Each)
+## 1. Phase 6 Live Measured Ollama `qwen3:8b` Planning Benchmark (RTX 5070 Ti)
+
+- **Command:** `LIVE_TRIALS=10 python benchmarks/phase6_live_ollama_bench.py` (real `qwen3:8b` over `http://host.docker.internal:11434`, `1` warm-up excluded)
+- **Raw Output:** `benchmarks/raw/phase6_live_ollama_plan.jsonl`
+- **Category:** **MEASURED LIVE LLM INFERENCE** (separate from modeled & deterministic suites)
+
+| Benchmark | Warm-up | Trials | Valid Plan Rate | Mean (ms) | Median (ms) | p95 (ms) | 95% CI (± ms) | Mean Tokens | Est. Cost |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `live_ollama_qwen3_8b_2node_plan` | 1 | 10 | **1.00 (10/10)** | 1069.16 | 1066.87 | 1095.34 | ±9.94 | 370.0 | `$0.00` |
+
+**Live Break-Even Insight:** Real `qwen3:8b` planning latency (`~1,069 ms`) is **~9× larger** than the measured durable PostgreSQL commit overhead (`~120 ms` in Section 3), confirming that speculative execution clears the break-even threshold for real LLM-backed steps.
+
+### Live Proxied API Load Probe (`n=30`, Chainguard Nginx → FastAPI → PG 16 + Redis 8)
+- `GET http://127.0.0.1:8080/health/ready`: **`p50=11.17 ms`**, **`p95=12.52 ms`**, **`p99=81.19 ms`**, `max=81.19 ms`.
+
+---
+
+## 2. Phase 4 Fair 5-Policy Comparison & 7-Variant Ablations (`n=30` Each)
+
+- **Category:** **MEASURED SCHEDULING OVERHEAD (`n=30`) + MODELED E2E LATENCY** *(NOT claimed as live runtime E2E execution — explicitly labeled per Phase 6 audit).*
 
 - **Command:** `python benchmarks/phase4_fair_and_ablations.py`
 - **Raw Output:** `benchmarks/raw/phase4_fair_policies.jsonl` (`30` rows), `benchmarks/raw/phase4_ablations.jsonl` (`7` rows)

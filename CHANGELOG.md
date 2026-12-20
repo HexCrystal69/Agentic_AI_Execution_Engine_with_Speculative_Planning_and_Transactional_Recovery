@@ -3,6 +3,20 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.6.0] - 2026-12-21 — Phase 6 Integration, Zero-CVE Chainguard Frontend, Live Ollama E2E & Fault Drills
+
+### Fixed / Hardened
+- Replaced `nginx-unprivileged:stable-alpine-slim` (`5C/4H`) with immutable digest-pinned **`cgr.dev/chainguard/nginx@sha256:d3a7b97e...`** (`8.8 MB`, `uid=65532`, read-only) — **all 5 deployment containers now report `0C / 0H / 0M / 0L`** in Docker Scout; saved `docs/sbom/frontend.spdx.json`.
+- Fixed real Ollama HTTP 500 on nested Pydantic `$defs`/`$ref` schemas (`llm/ollama.py` uses strict `format: "json"` + external Pydantic validation) and added exact JSON output contract in `planner/planner.py`.
+- Resolved exact statement/branch coverage discrepancy from `reports/coverage.json` (`90.32%` stmts, `74.38%` branches, `87.89%` combined).
+
+### Added & Verified
+- Live Ollama `qwen3:8b` end-to-end script (`scripts/live_ollama_e2e.py`): real NL objective → validated DAG (`1,108.43 ms`, `377` tokens, rev 1) → PG → `DurableDagRuntime` → `committed`.
+- Live `n=10` `qwen3:8b` planning benchmark (`benchmarks/phase6_live_ollama_bench.py` → `phase6_live_ollama_plan.jsonl`): `100%` valid plans, `1,066.87 ms` median (`±9.94 ms` CI95), `$0.00`.
+- Interactive React Flow `DagEditor.tsx` (add/delete, cycle detect, undo/redo, backend validate, immutable save, safe import/export), header-only authenticated `lib/sse.ts`, Cancel button & live SSE stream panel in `ExecutionsPage`, and expanded Vitest suite (`8/8` passed).
+- Live Redis 8 stop/start drill (`live=200`, `ready=503` → `ok`), hardened PG 16 backup/restore (`28/28` tables), and proxied `/health/ready` load probe (`p50=11.17ms`, `p95=12.52ms`, `p99=81.19ms`).
+- Persisted `docs/development/PHASE_06_REQUIREMENTS.md`.
+
 ## [0.5.0] - 2026-12-20 — Persistent Spec, Phase 4 Closure & Phase 5 Full-Stack Core
 
 ### Added

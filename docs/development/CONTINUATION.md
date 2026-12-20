@@ -1,33 +1,39 @@
 # Continuation State
 
-**Last Updated:** 2026-12-20  
-**Latest Verified Commit Before Current:** `47018b2` (new Phase 4 closure + Phase 5 commit recorded in `git log -1`)  
-**Current Phase:** Phase 4 Closure + Phase 5 Core Full-Stack Implemented & Verified (**Paused before Phase 6**)
+**Last Updated:** 2026-12-21  
+**Latest Verified Commit Before Current:** `4398bab` (Phase 6 commit recorded in `git log -1`)  
+**Current Phase:** Phase 6 Verified Core Complete (**Paused prior to Phase 7 Final Report & Release**)
 
-## Completed Milestones
-- **Part A — Persistent Dev Instructions:** `AGENTS.md`, `docs/development/PHASE_04_REQUIREMENTS.md`, `PHASE_05_REQUIREMENTS.md`, `REQUIREMENTS_TRACEABILITY.md`, `CONTINUATION.md`.
-- **Part B1 — Container Audit:** Hardened `agent-engine-postgres:16-hardened` (`PID 1` = `postgres:postgres`, `gosu` absent, `2,988` apk db lines intact, `0C/0H/0M/0L`) & `agent-engine-redis:8-hardened` (`Redis 8.12.2`, `NOAUTH` enforced, Celery `inspect ping: OK pong`, `2,066` apk db lines intact, `0C/0H/0M/0L`, RSALv2/SSPLv1/AGPLv3 license documented). ADR-0008 + refreshed SBOMs (`docs/sbom/postgres-hardened.spdx.json`, `redis-hardened.spdx.json`).
-- **Part B2–B12 — Phase 4 Closure:**
-  - Ollama lifespan init + `/health/ready` Ollama probe (`main.py`, `api/health.py`).
-  - All 5 execution policies (`sequential`, `parallel`, `speculative_fixed`, `speculative_confidence`, `speculative_adaptive`) + adaptive utility equation, Beta posterior calibration, branch dedup, early cancellation, fallback (`commit/speculation.py`, ADR-0009).
-  - OCC absent-key phantom conflict serialization via sorted `pg_advisory_xact_lock` + at-most-one committed winner per speculation group (`commit/coordinator.py`).
-  - Versioned RBAC `CompensationRegistry` + isolated simulated demo handlers (`commit/compensation_registry.py`).
-  - Extended selective checkpointing + SHA-256 integrity verification + corrupted-checkpoint skip (`commit/checkpoints.py`).
-  - All 4 Phase 4 demonstrations executed against live PostgreSQL (`demos/phase4_demos.py`).
-  - Fair 5-policy comparison (`30` rows, `n=30`) + 7-variant ablation (`7` rows, `n=30`): `benchmarks/phase4_fair_and_ablations.py` → `benchmarks/raw/phase4_fair_policies.jsonl`, `phase4_ablations.jsonl`.
-  - Backend verification: Ruff format (`97` files), Ruff check, mypy strict (`72` files), Bandit (`0` findings), Semgrep (`0` findings), **`pytest --cov-branch`: `104 passed, 0 failed` (`90.32%` stmts, `82.27%` branches, `87.89%` combined)**.
-- **Part C — Phase 5 Full-Stack Core:**
-  - Backend APIs (`api/v1/dashboard.py`, `observability/metrics.py`): `/metrics`, `/api/v1/overview`, `/api/v1/executions/{id}/stream` (durable SSE + `Last-Event-ID`), `/api/v1/executions/{id}/checkpoints`, `/api/v1/recovery/summary`, `/api/v1/compensations/contracts`, `/api/v1/workers`, `/api/v1/benchmarks`, `/api/v1/settings/runtime`.
-  - Frontend (`frontend/`): React 18 + TS strict + Vite + Tailwind + React Flow + TanStack Query + Recharts + Lucide + Vitest + multi-stage `nginx-unprivileged` Docker image with CSP & same-origin `/api/` proxy; 12 permission-aware routes, in-memory token only, accessible 11-state badges, accessible DAG text alternative, formula-safe CSV export.
-  - Frontend checks: `tsc --noEmit` (`0` errors), `vite build` (`2.82s`), `vitest run` (`2 passed`).
+## Verified Milestones Completed in Phase 6
+1. **ALL 5 Deployment Containers `0C / 0H / 0M / 0L` (Docker Scout):**
+   - `api` & `worker` (`python:3.12-alpine`, digest-pinned, no pip/wheel/setuptools): `0C/0H/0M/0L` (`127` pkgs, `63 MB`).
+   - `postgres` (`agent-engine-postgres:16-hardened`, native C `su-exec`, flattened): `0C/0H/0M/0L` (`63` pkgs, `118 MB`).
+   - `redis` (`agent-engine-redis:8-hardened`, Redis `8.12.2`, Alpine `3.23` patched): `0C/0H/0M/0L` (`31` pkgs, `46 MB`).
+   - `frontend` (`cgr.dev/chainguard/nginx@sha256:d3a7b97eb956c84b4818456e886afa019629f66b0dee9265ce5fd78c8fbec714`, distroless non-root `uid=65532`, read-only): **`0C/0H/0M/0L`** (`49` pkgs, `8.8 MB`, down from `18C/69H` → `5C/4H` → **`0C/0H`**). SBOM: `docs/sbom/frontend.spdx.json`.
+2. **Real Live Ollama `qwen3:8b` End-to-End Integration Fixed & Verified (`scripts/live_ollama_e2e.py`):**
+   - Caught & fixed **2 real production bugs**: (a) Pydantic nested `$defs`/`$ref` schemas triggered HTTP 500 in Ollama's grammar compiler (`llm/ollama.py` now uses strict `format: "json"` + external Pydantic validation); (b) planner system prompt lacked exact JSON keys (`planner/planner.py`).
+   - Live run: `ollama_ready: true` → `live_plan: accepted=true, 1108.43 ms, 377 tokens, rev 1` → PostgreSQL `WorkflowVersion` → `DurableDagRuntime` → **`status: "committed"`**.
+   - Real `n=10` (+ 1 warm-up) live `qwen3:8b` benchmark (`benchmarks/phase6_live_ollama_bench.py` → `benchmarks/raw/phase6_live_ollama_plan.jsonl`): **`valid_plan_rate=1.0`, `mean=1069.16 ms`, `median=1066.87 ms`, `p95=1095.34 ms`, `CI95=±9.94 ms`, `mean_tokens=370.0`, `$0.00`**.
+3. **Exact Coverage.py JSON/HTML Discrepancy Resolved (`reports/coverage.json`):**
+   - **Statements:** `4,070 / 4,506` (**`90.32%`**)
+   - **Branches:** `604 / 812` (**`74.38%`**) — *corrected earlier mental subtraction error (`BrPart` vs total `missing_branches`)*
+   - **Combined:** `4,674 / 5,318` (**`87.89%`**) across **`104/104` passing tests**.
+4. **Frontend Upgrades & Tests (`frontend/`):**
+   - Added interactive `DagEditor.tsx` (add/delete nodes, edge connect w/ cycle detection, backend validate, undo/redo, immutable save, safe JSON import/export) and `lib/sse.ts` (authenticated header-only SSE client with `Last-Event-ID`, dedup, ordering, bounded buffer).
+   - Wired `DagEditor`, SSE streaming, and Cancel button into `Pages.tsx`.
+   - `tsc --noEmit`: `0` errors | `vite build`: `4.30s` | **`vitest run`: `8 passed` (`2` test files)**.
+5. **Real Infrastructure Fault Injection & Live Load Probe:**
+   - Redis 8 stop/start drill: during outage `/health/live=200`, `/health/ready=503`; after start `status=ok, pg=ok, redis=ok`.
+   - Hardened PostgreSQL 16 backup/restore drill: **`BACKUP_RESTORE_HARDENED_PG_OK orig=28 restored=28`**.
+   - Live proxied `/health/ready` load probe (`n=30` via Chainguard Nginx → FastAPI → PG+Redis): **`p50=11.17ms`, `p95=12.52ms`, `p99=81.19ms`**.
+6. **Research Audit Note:** Clearly documented that `phase4_fair_policies.jsonl` / `phase4_ablations.jsonl` combine **measured `n=30` scheduling overhead** with **modeled E2E latency** (explicitly labeled, NOT claimed as live runtime E2E), separate from measured `phase2_baselines.jsonl`, `phase4_speculative.jsonl`, and `phase6_live_ollama_plan.jsonl`.
 
-## Remaining / Incomplete Items (Carried to Phase 6)
-1. **Live container-to-Ollama end-to-end NL planning test:** Lifespan init & readiness probe are implemented; live `LLM_PROVIDER=ollama` inside Docker Compose against host `host.docker.internal:11434` still needs an explicit opt-in smoke run.
-2. **Playwright E2E, axe/WCAG automated audit, OWASP ZAP baseline DAST, real app screenshots:** Not executed yet.
-3. **Frontend expansion:** Full interactive drag/drop DAG node creation/editing, inline SSE subscription wiring inside `ExecutionsPage`, approval revocation UI button, and higher Vitest coverage (`>=85%`).
-4. **Backend critical-module 95% branch-coverage target:** Still below 95% on `api/v1/executions.py` (`52%`), `api/v1/approvals.py` (`59%`), `commit/compensation.py` (`67%`), `api/health.py` (`64%`), `api/v1/dashboard.py` (`76%`), `llm/ollama.py` (`75%`), `tools/mcp_adapter.py` (`83%`), `workers/tasks.py` (`83%`), `api/v1/workflows.py` (`84%`), `security/approval.py` (`86%`), `tools/gateway.py` (`86%`), `commit/coordinator.py` (`87%`), `scheduler/runtime.py` (`88%`), `auth/service.py` (`89%`).
-5. **Frontend container CVEs (`5C / 4H` in `nginxinc/nginx-unprivileged:stable-alpine-slim`):** Dropped from `18C / 69H`, remaining `nginx 1.30.6-r1` / `busybox 1.37.0-r35` / `musl 1.2.6-r3` await newer upstream digest (or switch to `distroless`/zero-CVE static server). Independent scanner (Trivy) & Redis 8 non-root evaluation also pending.
-6. **Live multi-trial (`n>=30`) Ollama speculative benchmarks** (separate from modeled decision benchmarks).
+## Remaining Gaps Carried to Phase 7 / Release Review
+1. **OWASP ZAP DAST, Playwright browser E2E, axe/WCAG automation & real browser screenshots** (not installed/run in this session).
+2. **Backend branch coverage (`74.38%`) & critical-module `95%` target:** Several API/runtime modules remain below 95%.
+3. **Frontend coverage target (`>=85%`)**: `8` Vitest tests cover core DAG editor, SSE, auth storage, login error, CSV escaping, and 11 state badges; full page coverage remains for follow-up.
+4. **Remote GitHub Actions CI & Trivy independent container scan.**
+5. **Full `n=30` live multi-policy Ollama speculative runtime trials** (current live Ollama benchmark is `n=10` planning latency).
 
-## Exact Next Executable Task
-Run Playwright browser verification + live Ollama container-to-host NL→DAG→execution smoke test + OWASP ZAP baseline scan against `http://127.0.0.1:8080`, then capture actual screenshots into `docs/screenshots/`.
+## Next Executable Task
+Begin Phase 7 only after review: run Playwright E2E + screenshots + OWASP ZAP baseline against `http://127.0.0.1:8080`, finalize B.Tech report / presentation, and prepare `v1.0.0` release checklist.

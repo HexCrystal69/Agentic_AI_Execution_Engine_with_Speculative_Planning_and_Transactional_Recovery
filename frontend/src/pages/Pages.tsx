@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
@@ -12,6 +12,12 @@ import {
 } from "recharts";
 import { apiFetch, downloadCsv } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import {
+  fetchExecutionStream,
+  mergeOrderedEvents,
+  type StreamExecutionEvent,
+} from "../lib/sse";
+import { DagEditor } from "../components/DagEditor";
 import { DagViewer, type DagNodeItem } from "../components/DagViewer";
 import { StatusBadge } from "../components/StatusBadge";
 
@@ -168,6 +174,7 @@ export function WorkflowsPage() {
     queryFn: () => apiFetch<{ items: any[] }>("/api/v1/workflows"),
   });
   const [mode, setMode] = useState("speculative");
+  const [showEditor, setShowEditor] = useState(false);
   const startMut = useMutation({
     mutationFn: (wfId: string) =>
       apiFetch("/api/v1/executions", {
@@ -178,9 +185,9 @@ export function WorkflowsPage() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ["executions"] }),
   });
   return (
-    <div>
-      <PageHeader title="Workflows" desc="Immutable versioned DAG workflows with all 5 selectable execution policies." />
-      <div className="mb-3 flex items-center gap-2 text-xs">
+    <div className="space-y-4">
+      <PageHeader title="Workflows" desc="Immutable versioned DAG workflows with interactive builder & 5 execution policies." />
+      <div className="flex flex-wrap items-center gap-3 text-xs">
         <label htmlFor="exec-policy">Execution Policy:</label>
         <select
           id="exec-policy"
@@ -190,9 +197,17 @@ export function WorkflowsPage() {
         >
           <option value="sequential">sequential</option>
           <option value="parallel">parallel</option>
-          <option value="speculative">speculative (adaptive / fixed / confidence)</option>
+          <option value="speculative">speculative (fixed / confidence / adaptive)</option>
         </select>
+        <button
+          type="button"
+          onClick={() => setShowEditor((v) => !v)}
+          className="rounded bg-sky-700 px-2.5 py-1 text-[11px] text-white"
+        >
+          {showEditor ? "Hide DAG Editor" : "Open Interactive DAG Editor"}
+        </button>
       </div>
+      {showEditor && <DagEditor onSaved={() => void qc.invalidateQueries({ queryKey: ["workflows"] })} />}
       <div className="overflow-x-auto rounded border border-slate-800">
         <table className="w-full text-left text-xs">
           <thead className="bg-slate-900 font-mono text-[11px] uppercase text-slate-400">
@@ -286,10 +301,45 @@ export function ExecutionsPage() {
     queryFn: () => apiFetch<{ items: any[] }>("/api/v1/executions"),
   });
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [streamEvents, setStreamEvents] = useState<StreamExecutionEvent[]>([]);
+  const [sseStatus, setSseStatus] = useState<"idle" | "connected" | "error">("idle");
   const { data: detail } = useQuery({
     queryKey: ["exec", selectedId],
     enabled: Boolean(selectedId),
     queryFn: () => apiFetch<any>(`/api/v1/executions/${selectedId}`),
+  });
+  useEffect(() => {
+    if (!selectedId) {
+      setStreamEvents([]);
+      setSseStatus("idle");
+      return;
+    }
+    const controller = new AbortController();
+    let lastId = 0;
+    let cancelled = false;
+    setStreamEvents([]);
+    async function pollSse() {
+      try {
+        const res = await fetchExecutionStream(selectedId!, lastId, controller.signal);
+        if (cancelled) return;
+        lastId = res.lastId;
+        setStreamEvents((prev) => mergeOrderedEvents(prev, res.events, 200));
+        setSseStatus("connected");
+      } catch {
+        if (!cancelled) setSseStatus("error");
+      }
+    }
+    void pollSse();
+    const timer = window.setInterval(() => void pollSse(), 5000);
+    return () => {
+      cancelled = true;
+      controller.abort();
+      window.clearInterval(timer);
+    };
+  }, [selectedId]);
+  const cancelMut = useMutation({
+    mutationFn: (id: string) => apiFetch(`/api/v1/executions/${id}/cancel`, { method: "POST" }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ["executions"] }),
   });
   const stopMut = useMutation({
     mutationFn: () => apiFetch("/api/v1/executions/emergency-stop", { method: "POST" }),
@@ -297,7 +347,7 @@ export function ExecutionsPage() {
   });
   return (
     <div>
-      <PageHeader title="Executions" desc="Live task monitoring, 11 canonical accessible states, cancellation, retry & emergency stop." />
+      <PageHeader title="Executions" desc="Live authenticated SSE monitoring (header-only token, Last-Event-ID replay), cancel & emergency stop." />
       {can("admin") && (
         <button
           type="button"
@@ -327,14 +377,42 @@ export function ExecutionsPage() {
         </div>
         {detail && (
           <div className="space-y-2 rounded border border-slate-800 bg-slate-900 p-3 text-xs">
-            <div className="font-mono">Execution: {detail.id}</div>
-            <StatusBadge state={detail.status} />
+            <div className="flex items-center justify-between">
+              <div className="font-mono">Execution: {detail.id}</div>
+              <span className="font-mono text-[10px] text-slate-400">SSE: {sseStatus}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <StatusBadge state={detail.status} />
+              <button
+                type="button"
+                onClick={() => cancelMut.mutate(detail.id)}
+                className="rounded border border-amber-700 px-2 py-0.5 text-[11px] text-amber-300"
+              >
+                Cancel
+              </button>
+            </div>
             {(detail.tasks || []).map((t: any) => (
               <div key={t.node_id} className="flex items-center justify-between border-t border-slate-800 pt-1.5 font-mono text-[11px]">
                 <span>{t.node_id}</span>
                 <StatusBadge state={t.state} />
               </div>
             ))}
+            <div className="border-t border-slate-800 pt-2">
+              <div className="mb-1 font-mono text-[10px] uppercase text-slate-400">
+                Event Stream ({streamEvents.length})
+              </div>
+              <div className="max-h-40 space-y-1 overflow-y-auto font-mono text-[10px] text-slate-300">
+                {streamEvents.length === 0 ? (
+                  <div className="text-slate-500">No events received yet.</div>
+                ) : (
+                  streamEvents.map((ev) => (
+                    <div key={ev.seq}>
+                      #{ev.seq} {ev.event_type} {ev.node_id || ""} {ev.to_state ? `→ ${ev.to_state}` : ""}
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
           </div>
         )}
       </div>

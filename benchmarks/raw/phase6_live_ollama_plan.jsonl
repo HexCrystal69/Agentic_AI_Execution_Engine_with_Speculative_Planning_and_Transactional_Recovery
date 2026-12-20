@@ -1,0 +1,11 @@
+{"benchmark": "live_ollama_qwen3_8b_2node_plan", "warmup_runs": 1, "trials": 10, "valid_plan_rate": 1.0, "mean_ms": 1069.16, "median_ms": 1066.87, "p95_ms": 1095.34, "ci95_half_width_ms": 9.94, "mean_tokens": 370.0, "estimated_cost_usd": 0.0}
+{"trial": 1, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1065.27, "total_tokens": 370}
+{"trial": 2, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1095.34, "total_tokens": 370}
+{"trial": 3, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1073.44, "total_tokens": 370}
+{"trial": 4, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1043.02, "total_tokens": 370}
+{"trial": 5, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1063.88, "total_tokens": 370}
+{"trial": 6, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1076.17, "total_tokens": 370}
+{"trial": 7, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1067.52, "total_tokens": 370}
+{"trial": 8, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1090.63, "total_tokens": 370}
+{"trial": 9, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1050.08, "total_tokens": 370}
+{"trial": 10, "model": "qwen3:8b", "accepted": true, "revisions": 1, "latency_ms": 1066.22, "total_tokens": 370}

@@ -38,6 +38,21 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Phase 3 — Agentic Intelligence, Zero-Trust Tool Gateway & Live Demos (2026-12-20)
+- **Runtime:** `agent-engine-dev:local` (Python `3.12.16`) on Docker `internal` network with live `postgres:16-alpine` & `redis:7-alpine` (`agent_engine_app`).
+- **`ruff check --no-cache backend/src tests benchmarks`:** `All checks passed!` (`exit=0`).
+- **`ruff format --no-cache --check backend/src tests benchmarks`:** `79 files already formatted` (`exit=0`).
+- **`mypy backend/src` (strict):** `Success: no issues found in 60 source files` (`exit=0`).
+- **`bandit -q -c pyproject.toml -r backend/src`:** `exit=0` (0 findings).
+- **`semgrep --config p/python --config p/security-audit --config p/owasp-top-ten`:** `exit=0` (0 findings).
+- **`pytest -v --cov=agent_engine --cov-report=term-missing --cov-fail-under=85`:** **92 passed, 0 failed, 2 upstream warnings in 20.47s — Total coverage: `87.90%`**
+  - Warnings (both expected/upstream): `StarletteDeprecationWarning` (`httpx` with `starlette.testclient`), `PyJWT InsecureKeyLengthWarning` (negative test using 44-byte HS384 key).
+  - **Modules >= 95%:** `domain/states.py` **100%**, `domain/schemas.py` **100%**, `domain/contracts.py` **100%**, `domain/dag.py` **96%**, `auth/permissions.py` **100%**, `auth/security.py` **98%**, `state/models.py` **100%**, `core/config.py` **96%**, `core/errors.py` **100%**, `security/prompt_guard.py` **100%**, `planner/roles.py` **95%**, `tools/builtin_tools.py` **98%**, `demos/phase3_demos.py` **98%**, `api/v1/routes.py` **100%**, `workers/celery_app.py` **100%**.
+  - **Modules 85%–94%:** `state/repositories.py` **94%**, `tools/registry.py` **93%**, `core/logging.py` **92%**, `memory/execution_memory.py` **92%**, `planner/planner.py` **91%**, `llm/gpu_admission.py` **91%**, `state/database.py` **91%**, `api/v1/tools.py` **91%**, `auth/dependencies.py` **90%**, `api/v1/auth.py` **90%**, `auth/service.py` **89%**, `security/rate_limit.py` **89%**, `security/ssrf.py` **89%**, `llm/provider.py` **89%**, `scheduler/runtime.py` **88%**, `tools/gateway.py` **86%**.
+  - **Modules < 85% (remaining coverage gap):** `tools/mcp_adapter.py` **83%**, `workers/tasks.py` **83%**, `api/v1/workflows.py` **80%**, `main.py` **79%**, `llm/openai_compat.py` **78%**, `llm/ollama.py` **75%**, `security/approval.py` **75%**, `api/health.py` **69%**, `budgets/manager.py` **63%**, `api/v1/approvals.py` **59%**, `api/v1/executions.py` **51%**.
+- **Verified Phase 3 scenarios:** All 3 live PostgreSQL-backed demonstrations (`data quality`, `controlled research with replan`, `approval-gated transform`), concurrent atomic approval consumption & budget reservation (`5x30` against limit `100` -> exactly `3` succeed), expired/tampered/replayed approval rejection, SSRF/DNS-rebinding/IPv6/redirect guards, prompt-injection framing & secret scrubbing, MCP poisoning/shadowing/revocation, GPU VRAM/concurrency/queue admission control, and live Ollama `qwen3:8b` structured output smoke test (`2769.41 ms`, `10.68 GiB` VRAM).
+- **Live Phase 2 closure drills:** PostgreSQL backup/restore drill (`orig_tables=25 restored_tables=25`), live Redis stop/start readiness probe (`/health/live` stayed `200`, rebuilt `/health/ready` reports `{"postgres":"ok","redis":"ok"}`).
+
 ### Phase 2 — Full Python 3.12.16 + Live PostgreSQL 16 + Redis 7 + Celery Verification (2026-12-20)
 - **Runtime:** `agent-engine-dev:local` (Python `3.12.16`, built from `requirements/dev.lock.txt`) on Docker `internal` network with live `postgres:16-alpine` & `redis:7-alpine`.
 - **`alembic revision --autogenerate` + `upgrade head` -> `downgrade base` -> `upgrade head`:** **`ALEMBIC_ROUNDTRIP_OK`** (`ed67afbc0a05_phase2_initial_schema.py`, all tables, FKs, CHECKs, and indexes).

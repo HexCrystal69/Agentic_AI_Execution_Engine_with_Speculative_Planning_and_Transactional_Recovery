@@ -118,11 +118,23 @@ Only items below are currently implemented in code and tested locally:
 - Severity triage: Critical/High block releases and merges; remediate immediately or apply documented compensating control with owner acceptance.
 - Dependency updates reviewed via `pip-audit` and `npm audit` on every CI run and before each release gate.
 
-### Residual Risks (Known / Accepted for Phase 2)
-- **Upstream Debian `perl` CVEs:** Docker Scout reports `2 CRITICAL` (`CVE-2026-151128`, `CVE-2026-151129`) and `1 HIGH` (`CVE-2026-148636`) in `perl 5.40.1-6+deb13u1` with **no upstream fix** in Debian Trixie. The Python runtime does not invoke Perl; evaluate distroless/alternative base image in Phase 6.
-- **`CVE-2025-47273` (`setuptools 70.3.0` HIGH):** **REMEDIATED** in Phase 1 closure by uninstalling build-time `setuptools`/`wheel`/`pip` from `/opt/venv`.
-- **Semgrep (Phase 2 backend):** Passed with **0 findings** across `p/python`, `p/security-audit`, and `p/owasp-top-ten`.
-- **Per-IP rate limiting (`slowapi`):** Account lockout is active; HTTP rate-limit middleware on auth endpoints lands in Phase 3.
+### Phase 2 Closure & Phase 3 Implemented Security Controls (Verified 2026-12-20)
+- **Container remediation (`api` & `worker`):** Migrated `backend/Dockerfile` to `python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc` (`63 MB`, `127 packages`) and uninstalled `setuptools`/`wheel`/`pip` from `/opt/venv` — eliminating both `CVE-2025-47273` (`setuptools`) and the Debian Trixie Perl CVEs (`2C/1H`). Docker Scout reports **`0C / 0H / 0M / 0L`** on the Alpine runtime image.
+- **SBOMs generated:** `docs/sbom/api.spdx.json` (127 pkgs), `docs/sbom/postgres.spdx.json` (66 pkgs), `docs/sbom/redis.spdx.json` (26 pkgs).
+- **Hash-pinned lockfiles:** `requirements/runtime.hashed.lock.txt` (`1,378` SHA-256 hashes) and `requirements/dev.hashed.lock.txt` (`2,220` SHA-256 hashes).
+- **Auth & API hardening (`security/rate_limit.py`, `api/v1/executions.py`):** Per-IP and per-account distributed rate limiting (Redis with safe local fallback), trusted-proxy CIDR resolution resisting spoofed `X-Forwarded-For`, token revocation store, `Idempotency-Key` SHA-256 payload binding (`409` on mismatch), and live bounded PostgreSQL + Redis readiness checks.
+- **Tool Gateway & Zero-Trust Registry (`tools/registry.py`, `tools/gateway.py`):** Centralized policy gate enforcing recursion cap, RBAC, tenant isolation, input/output size caps & schema validation, side-effect restrictions (`INV-02`/`INV-08`), idempotency cache, timeout, output secret redaction, prompt-injection signal detection, admin gate for privileged/external tools, shadowing prevention, SHA-256 schema/metadata fingerprint pinning, and revocation.
+- **SSRF & DNS Rebinding Guard (`security/ssrf.py`):** Destination allowlists, scheme/port checks, IPv4/IPv6/mapped loopback/private/link-local/cloud-metadata blocking, DNS-rebinding pinned IP validation, and redirect re-validation.
+- **Prompt Injection Framing (`security/prompt_guard.py`):** Control-character stripping, secret scrubbing, injection signal detection, and `<untrusted_data>` framing with tag-breakout neutralization. Security invariants remain enforced programmatically outside the LLM.
+- **Cryptographic Bound Human Approvals (`security/approval.py`, `api/v1/approvals.py`):** HMAC-SHA256 binding over `(tenant_id, execution_id, node_id, tool_name, canonical_args_sha256, expiry, nonce)`, separation of duties, expiry, revocation, and atomic single-use conditional consumption.
+- **Restricted MCP Adapter (`tools/mcp_adapter.py`):** Allowlisted servers only, rejects poisoned tool descriptions, fingerprint pinning, defaults `READ_ONLY`, server-level revocation; all MCP calls route through the central gateway.
+- **Atomic Budgets & Isolated Memory (`budgets/manager.py`, `memory/execution_memory.py`):** `SELECT ... FOR UPDATE` atomic budget reservation/settlement; tenant/execution-isolated expiring redacted memory prohibiting hidden `chain_of_thought`.
+- **Static & SAST Scans:** `bandit` (`exit=0`, 0 findings) and `semgrep` (`p/python`, `p/security-audit`, `p/owasp-top-ten`, `exit=0`, 0 findings) across all Phase 3 backend code.
+
+### Residual Risks (Unresolved / Requiring Review)
+- **Upstream `postgres:16-alpine` CVEs (unresolved in official digest):** `4 CRITICAL / 33 HIGH` in bundled `gosu` Go `stdlib 1.24.6`. Mitigated partially by `internal: true` network isolation (port `5432` unexposed); requires explicit risk acceptance or newer upstream patched digest.
+- **Upstream `redis:7-alpine` CVEs (unresolved in official digest):** `1 CRITICAL / 11 HIGH` in Alpine 3.22 `zlib 1.3.2-r1`, `openssl 3.5.9-r0`, `busybox 1.37.0-r20`. Mitigated partially by `internal: true` network isolation, `ReadOnly=true`, and unexposed port `6379`; requires explicit risk acceptance or newer upstream patched digest.
+- **Critical-module 95% branch coverage target:** Overall coverage is `87.90%`; several security/runtime modules remain below 95% (`api/v1/executions.py` 51%, `api/v1/approvals.py` 59%, `budgets/manager.py` 63%, `security/approval.py` 75%, `llm/ollama.py` 75%, `tools/mcp_adapter.py` 83%, `tools/gateway.py` 86%, `scheduler/runtime.py` 88%, `auth/service.py` 89%, `security/ssrf.py` 89%, `security/rate_limit.py` 89%).
 - **Documented secret-scan false positives (8 hits):** Synthetic dummy strings strictly inside redaction unit tests.
 - **Documented Bandit/Ruff comments:** Non-cryptographic seeded PRNG in deterministic test fixtures / retry jitter, and OAuth2 `token_type="bearer"` string literal.
-- **Remote GitHub Actions CI & DAST (ZAP):** Pending remote publication / Phase 5–6 staging.
+- **Remote GitHub Actions CI & DAST (OWASP ZAP):** Pending remote publication / Phase 5–6 staging.

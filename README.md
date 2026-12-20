@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Phase 1 closed (Docker Python 3.12) & Phase 2 durable runtime implemented and verified | Type: B.Tech final-year major project
+Status: Phase 1 closed | Phase 2 closed w/ documented exceptions | Phase 3 implemented & verified (paused prior to Phase 4) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 
@@ -15,7 +15,7 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 - [x] Python 3.12+, FastAPI, Pydantic, SQLAlchemy and Alembic. *(Evidence: Docker Python `3.12.16` per `ADR-0001`, `backend/src/agent_engine/state/models.py`, `backend/alembic/versions/ed67afbc0a05_phase2_initial_schema.py`)*
 - [x] PostgreSQL for durable execution state, Redis for caching and coordination, Celery for distributed workers. *(Evidence: digest-pinned `docker-compose.yml`, `workers/celery_app.py`, live worker commit verified)*
 - [ ] React, TypeScript and WebSockets/SSE for the dashboard.
-- [ ] Provider-independent LLM interface supporting local Ollama and cloud models; optional MCP tool adapter.
+- [x] Provider-independent LLM interface supporting local Ollama and cloud models; optional MCP tool adapter. *(Evidence: `llm/provider.py`, `llm/ollama.py` live-verified on RTX 5070 Ti `qwen3:8b`, `llm/openai_compat.py`, `tools/mcp_adapter.py`)*
 - [ ] Docker Compose, pytest, Playwright, OpenTelemetry and GitHub Actions.
 - [ ] Record architecture decisions and pin supported dependency versions.
 
@@ -32,8 +32,8 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 ## 4. Core execution engine
 
 - [ ] Convert natural-language tasks into typed directed acyclic graphs (DAGs).
-- [ ] Validate schemas, dependencies, cycles, tool permissions and resource limits before execution.
-- [ ] Implement topological scheduling, parallel independent tasks, bounded concurrency, priorities and backpressure.
+- [x] Validate schemas, dependencies, cycles, tool permissions and resource limits before execution. *(Evidence: `domain/dag.py`, `planner/roles.py`, `tools/gateway.py`)*
+- [x] Implement topological scheduling, parallel independent tasks, bounded concurrency, priorities and backpressure. *(Evidence: `domain/dag.py`, `scheduler/runtime.py`, `llm/gpu_admission.py`)*
 - [x] Implement sequential and non-speculative parallel baselines. *(Evidence: `scheduler/runtime.py`, `benchmarks/phase2_baselines.py`, `BENCHMARKS.md`)*
 - [ ] Implement speculative execution of eligible alternative branches with isolated state and bounded budgets.
 - [ ] Implement confidence/cost-based speculation policy and cancellation of losing branches.
@@ -51,23 +51,23 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 ## 5. GenAI and agentic AI
 
-- [ ] Implement structured planning, execution, validation and replanning roles.
-- [ ] Provide model adapters, structured outputs, tool calling and model-specific capability checks.
-- [ ] Treat model outputs as untrusted; validate all tool arguments outside the model.
-- [ ] Implement bounded replanning and fallback when plans fail validation.
-- [ ] Track prompt/model versions, token usage, latency and estimated costs.
-- [ ] Implement context limits, execution memory and provenance for decisions and tool results.
-- [ ] Prevent secrets and unauthorized tenant data from entering model context.
-- [ ] Implement MCP integration with approved servers and least-privilege tool scopes if included in scope.
-- [ ] Require explicit human approval for high-impact or irreversible actions.
+- [x] Implement structured planning, execution, validation and replanning roles. *(Evidence: `planner/roles.py`, `planner/planner.py`, `demos/phase3_demos.py`)*
+- [x] Provide model adapters, structured outputs, tool calling and model-specific capability checks. *(Evidence: `llm/provider.py`, `llm/ollama.py`, `llm/openai_compat.py`, `llm/gpu_admission.py`)*
+- [x] Treat model outputs as untrusted; validate all tool arguments outside the model. *(Evidence: `security/prompt_guard.py`, `tools/gateway.py`, `planner/roles.py`)*
+- [x] Implement bounded replanning and fallback when plans fail validation. *(Evidence: `planner/planner.py`, loop detection & committed-node preservation tests)*
+- [x] Track prompt/model versions, token usage, latency and estimated costs. *(Evidence: `planner/planner.py` `PlanRevision`, `llm/provider.py` `TokenUsage` & `estimate_cost_usd`)*
+- [x] Implement context limits, execution memory and provenance for decisions and tool results. *(Evidence: `memory/execution_memory.py`, `planner/planner.py`)*
+- [x] Prevent secrets and unauthorized tenant data from entering model context. *(Evidence: `security/prompt_guard.py`, `memory/execution_memory.py`)*
+- [x] Implement MCP integration with approved servers and least-privilege tool scopes if included in scope. *(Evidence: `tools/mcp_adapter.py`, poisoning/shadowing/revocation tests)*
+- [x] Require explicit human approval for high-impact or irreversible actions. *(Evidence: `security/approval.py`, `tools/gateway.py`, `api/v1/approvals.py`, Demo 3)*
 
 ## 6. Backend and data layer
 
-- [ ] Implement authenticated APIs for workflow creation, execution, status, cancellation, retry, approval and audit history. *(Workflow/execution/cancel/retry/events live in `api/v1/`; approval & audit routes pending Phases 3–4)*
-- [ ] Implement pagination, request limits, consistent errors and OpenAPI documentation.
-- [ ] Create migrations, constraints, foreign keys, indexes and tenant-aware queries.
-- [ ] Persist workflow versions, task attempts, checkpoints, tool calls, approvals, budgets and audit events.
-- [ ] Define PostgreSQL as authoritative state; ensure Redis loss does not silently corrupt execution state.
+- [x] Implement authenticated APIs for workflow creation, execution, status, cancellation, retry, approval and audit history. *(Evidence: 25 live OpenAPI paths under `/api/v1/`; NL planning endpoint `/api/v1/workflows/plan` planned follow-up)*
+- [x] Implement pagination, request limits, consistent errors and OpenAPI documentation. *(Evidence: `main.py`, `core/errors.py`, `api/v1/*`, `/openapi.json`)*
+- [x] Create migrations, constraints, foreign keys, indexes and tenant-aware queries. *(Evidence: `backend/alembic/versions/ed67afbc0a05_phase2_initial_schema.py`, `state/models.py`, `state/repositories.py`)*
+- [x] Persist workflow versions, task attempts, checkpoints, tool calls, approvals, budgets and audit events. *(Evidence: 24-table schema in `state/models.py`, live PG integration tests)*
+- [x] Define PostgreSQL as authoritative state; ensure Redis loss does not silently corrupt execution state. *(Evidence: `ADR-0002`, live Redis stop/start readiness probe verified)*
 - [ ] Test transaction isolation, concurrent updates and queue/database consistency.
 - [ ] Implement retention, deletion, backup and tested restore procedures.
 
@@ -84,11 +84,11 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 ## 8. Security checklist
 
 ### Identity and access
-- [ ] Implement secure authentication using established libraries or OIDC; hash local passwords with Argon2id if applicable.
-- [ ] Enforce server-side RBAC, object-level authorization and tenant isolation on every endpoint, worker and tool operation.
+- [x] Implement secure authentication using established libraries or OIDC; hash local passwords with Argon2id if applicable. *(Evidence: `auth/security.py`, `auth/service.py`, `api/v1/auth.py`)*
+- [x] Enforce server-side RBAC, object-level authorization and tenant isolation on every endpoint, worker and tool operation. *(Evidence: `auth/permissions.py`, `auth/dependencies.py`, `state/repositories.py`, `tools/gateway.py`)*
 - [ ] Test IDOR/BOLA, privilege escalation, session fixation, token expiry/revocation and account enumeration.
 - [ ] Protect cookies with Secure, HttpOnly and appropriate SameSite settings; implement CSRF protection where cookie authentication is used.
-- [ ] Rate-limit authentication and sensitive operations; restrict CORS to approved origins.
+- [x] Rate-limit authentication and sensitive operations; restrict CORS to approved origins. *(Evidence: `security/rate_limit.py`, `core/config.py`)*
 
 ### Injection and application security
 - [ ] Use parameterized SQL/ORM queries; allowlist dynamic identifiers; prohibit untrusted raw SQL interpolation.
@@ -96,15 +96,15 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 - [ ] Prevent stored/reflected/DOM XSS through contextual escaping, sanitization and CSP.
 - [ ] Prevent command, template, expression, header and log injection; avoid shell execution and unsafe eval/exec.
 - [ ] Prevent path traversal, unsafe deserialization, XXE (if XML supported), malicious uploads and archive bombs.
-- [ ] Prevent SSRF using destination allowlists, redirect validation, DNS/IP checks and network egress restrictions; block metadata and internal endpoints by default.
+- [x] Prevent SSRF using destination allowlists, redirect validation, DNS/IP checks and network egress restrictions; block metadata and internal endpoints by default. *(Evidence: `security/ssrf.py`, `tests/unit/test_phase3_security_and_agents.py`)*
 - [ ] Protect against mass assignment, insecure redirects, request flooding and resource exhaustion.
 - [ ] Configure HTTPS, security headers and safe production error responses.
 
 ### Agent and tool security
-- [ ] Threat-model direct/indirect prompt injection, tool poisoning, memory poisoning, data exfiltration and excessive agency.
-- [ ] Treat documents, webpages, retrieved content, MCP responses and model outputs as untrusted data, not privileged instructions.
-- [ ] Enforce tool authorization and argument validation independently of prompts; fail closed on policy violations.
-- [ ] Bind approvals to exact tool arguments, identity and expiry; prevent approval replay and post-approval mutation.
+- [x] Threat-model direct/indirect prompt injection, tool poisoning, memory poisoning, data exfiltration and excessive agency. *(Evidence: `SECURITY.md`, `security/prompt_guard.py`, `tools/mcp_adapter.py`)*
+- [x] Treat documents, webpages, retrieved content, MCP responses and model outputs as untrusted data, not privileged instructions. *(Evidence: `security/prompt_guard.py`, `tools/gateway.py`)*
+- [x] Enforce tool authorization and argument validation independently of prompts; fail closed on policy violations. *(Evidence: `tools/gateway.py`, `tools/registry.py`)*
+- [x] Bind approvals to exact tool arguments, identity and expiry; prevent approval replay and post-approval mutation. *(Evidence: `security/approval.py`, `api/v1/approvals.py`, concurrent consumption test)*
 - [ ] Use read-only tools by default; isolate speculative execution and block unauthorized network/filesystem access.
 - [ ] Disable arbitrary code execution by default. If required, use hardened isolated sandboxes with resource quotas, restricted egress, no host mounts or Docker socket, and no production credentials.
 - [ ] Test malicious tool outputs, cross-agent data leakage, recursive tool calls and attempts to bypass approvals.
@@ -113,8 +113,8 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 ### Infrastructure and supply chain
 - [ ] Store secrets outside source control; rotate credentials and redact logs/traces.
 - [ ] Use least-privilege database/service accounts, private networks and encrypted transport/storage where applicable.
-- [ ] Run containers as non-root, drop unnecessary capabilities and restrict writable filesystems.
-- [ ] Pin dependencies and container images; generate SBOM and scan for vulnerable packages, images and leaked secrets.
+- [x] Run containers as non-root, drop unnecessary capabilities and restrict writable filesystems. *(Evidence: `docker-compose.yml`, `backend/Dockerfile`, `uid=10001`, Redis `ReadOnly=true`)*
+- [x] Pin dependencies and container images; generate SBOM and scan for vulnerable packages, images and leaked secrets. *(Evidence: digest-pinned Compose/Dockerfile, `requirements/*.hashed.lock.txt`, `docs/sbom/*.spdx.json`, Docker Scout `api: 0C/0H/0M/0L`; upstream `postgres`/`redis` CVEs documented in `SECURITY.md`)*
 - [ ] Configure CI permissions, protected branches and reviewed releases.
 - [ ] Define vulnerability reporting, patching and incident response procedures.
 - [ ] Map controls to OWASP ASVS, OWASP API Security Top 10 and OWASP GenAI Security guidance; record applicability and evidence.

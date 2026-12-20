@@ -1,11 +1,30 @@
 # Benchmark Methodology & Results
 
 **Project:** Agentic AI Execution Engine with Speculative Planning and Transactional Recovery  
-**Last Updated:** 2026-12-20 (Phase 2 Sequential vs. Parallel Baselines Executed)
+**Last Updated:** 2026-12-20 (Phase 2 Baselines + Phase 3 `n=30` Deterministic Benchmarks & Live Ollama Smoke Test)
 
 ---
 
-## 1. Phase 2 Actual Baseline Results (Real PostgreSQL 16)
+## 1. Phase 3 Deterministic Benchmarks (`n=30`, 5 Warm-Up Runs)
+
+- **Command:** `python benchmarks/phase3_benchmarks.py` (inside `agent-engine-dev:local`, Python `3.12.16`)
+- **Raw Output File:** `benchmarks/raw/phase3_deterministic.jsonl`
+- **Separation Note:** Deterministic control-plane overhead benchmarks below are strictly separated from live LLM inference timings.
+
+| Benchmark | Warm-up | Trials | Mean (ms) | Median (ms) | p95 (ms) | Stdev (ms) | 95% CI (± ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `plan_validation_4node` | 5 | 30 | 0.0076 | 0.0076 | 0.0087 | 0.0003 | ±0.0001 |
+| `tool_gateway_readonly_overhead` | 5 | 30 | 0.0522 | 0.0448 | 0.1067 | 0.0250 | ±0.0089 |
+| `ssrf_url_validation` | 5 | 30 | 0.0060 | 0.0060 | 0.0067 | 0.0003 | ±0.0001 |
+
+### Live Ollama Smoke Test (Single Trial — Separate from Deterministic Suite)
+- **Hardware:** NVIDIA GeForce RTX 5070 Ti (16 GB VRAM), Ollama `0.24.0`, model `qwen3:8b` (`Q4_K_M`, 100% GPU offload).
+- **Result:** `available=True`, structured JSON `parsed={'status': 'ok', 'model': 'qwen3:8b'}`, `latency_ms=2769.41`, `vram_gb=10.68`, `estimated_cost_usd=0.0`.
+- **Caveat:** Single smoke measurement (`n=1`); multi-trial live LLM latency/token/valid-plan-rate benchmarks run alongside Phase 4/6 evaluation.
+
+---
+
+## 2. Phase 2 Actual Baseline Results (Real PostgreSQL 16)
 
 - **Command:** `BENCHMARK_TRIALS=3 python benchmarks/phase2_baselines.py` (inside `agent-engine-dev:local` connected to `postgres:16-alpine` on Docker `internal` network)
 - **Config:** `max_concurrency=4`, `backoff_base_seconds=0.01`, `trials=3` per workload/mode

@@ -1,8 +1,8 @@
 # Architecture Specification
 
 **Project:** Agentic AI Execution Engine with Speculative Planning and Transactional Recovery  
-**Version:** 0.1.0 (Phase 0 Baseline)  
-**Status:** Design Baseline — Core runtime scheduled for Phases 2–4
+**Version:** 0.3.0 (Phase 3 Implemented)  
+**Status:** Phases 0–3 Implemented & Verified — Speculative Execution (Phase 4) Pending Review
 
 ---
 

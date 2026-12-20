@@ -17,14 +17,18 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from agent_engine import __version__
 from agent_engine.api.health import router as health_router
+from agent_engine.api.v1.approvals import router as approvals_router
 from agent_engine.api.v1.auth import router as auth_router
 from agent_engine.api.v1.executions import router as executions_router
 from agent_engine.api.v1.routes import router as v1_router
+from agent_engine.api.v1.tools import router as tools_router
 from agent_engine.api.v1.workflows import router as workflows_router
 from agent_engine.core.config import Settings, get_settings
 from agent_engine.core.errors import EngineError, ErrorEnvelope
 from agent_engine.core.logging import configure_logging, correlation_id_ctx
 from agent_engine.state.database import build_async_engine, build_session_factory
+from agent_engine.tools.builtin_tools import register_builtin_tools
+from agent_engine.tools.registry import ZeroTrustToolRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -246,6 +250,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.db_engine = None
     app.state.session_factory = None
     app.state.redis_client = None
+    registry = ZeroTrustToolRegistry()
+    register_builtin_tools(registry)
+    app.state.tool_registry = registry
 
     # Explicit CORS allowlist only; credentials disabled until cookie auth is configured in Phase 2.
     if cfg.cors_origins_list:
@@ -313,4 +320,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(auth_router)
     app.include_router(workflows_router)
     app.include_router(executions_router)
+    app.include_router(approvals_router)
+    app.include_router(tools_router)
     return app

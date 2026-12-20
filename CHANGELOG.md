@@ -3,6 +3,25 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.3.0] - 2026-12-20 — Phase 2 Closure & Phase 3 Agentic Intelligence and Zero-Trust Tool Gateway
+
+### Phase 2 Closure
+- Migrated `backend/Dockerfile` (`api` & `worker`) to `python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc` (`63 MB`, `0C/0H/0M/0L` Docker Scout).
+- Generated SPDX SBOMs (`docs/sbom/api.spdx.json`, `postgres.spdx.json`, `redis.spdx.json`) and SHA-256 hash-pinned lockfiles (`requirements/runtime.hashed.lock.txt`, `requirements/dev.hashed.lock.txt`).
+- Added `security/rate_limit.py` (per-IP/per-account Redis/local limiter, trusted-proxy CIDR resolution, token revocation store) and `Idempotency-Key` SHA-256 payload binding (`409` on mismatch) in `api/v1/executions.py`.
+- Fixed oversized-output assignment bug in `scheduler/runtime.py` and restricted `acquire_lease` to `READY`/`RUNNING` in `state/repositories.py`.
+- Verified live PostgreSQL backup/restore (`25/25` tables) and Redis stop/start readiness probe (`postgres: ok, redis: ok` after rebuild).
+
+### Phase 3 Added
+- Provider-independent LLM layer (`llm/provider.py`, `llm/ollama.py`, `llm/openai_compat.py`, `llm/gpu_admission.py`) with RTX 5070 Ti `qwen3:8b` live GPU smoke test (`2769.41 ms`, `10.68 GiB` VRAM, `$0.00`).
+- Structured DAG planner & bounded replanner with loop detection, committed-node preservation, provenance, and 4 role profiles (`planner/planner.py`, `planner/roles.py`).
+- Zero-trust tool registry, centralized gateway, restricted MCP adapter, and 4 builtin demo tools (`tools/registry.py`, `tools/gateway.py`, `tools/mcp_adapter.py`, `tools/builtin_tools.py`).
+- SSRF/DNS-rebinding guard (`security/ssrf.py`), prompt-injection framing & secret scrubber (`security/prompt_guard.py`), and HMAC-SHA256 bound atomic approval service (`security/approval.py`).
+- Atomic row-locked `BudgetManager` (`budgets/manager.py`) and tenant/execution-isolated `ExecutionMemoryStore` (`memory/execution_memory.py`).
+- REST APIs wired into `main.py`: `/api/v1/approvals*`, `/api/v1/tools*`, `/api/v1/models`, `/api/v1/audit` (25 live OpenAPI paths).
+- 3 live PostgreSQL-backed demonstration workflows (`demos/phase3_demos.py`) and `n=30` deterministic benchmarks (`benchmarks/phase3_benchmarks.py`, `benchmarks/raw/phase3_deterministic.jsonl`).
+- Fixed syntax/lint issues in `planner.py`, `provider.py`, `execution_memory.py`, and Phase 3 test files; verified `ruff`, `mypy` strict (60 files), `bandit`, `semgrep` (0 findings), and `pytest --cov` (`92 passed`, `87.90%` coverage).
+
 ## [0.2.0] - 2026-12-20 — Phase 1 Closure & Phase 2 Durable Execution Runtime
 
 ### Phase 1 Closure

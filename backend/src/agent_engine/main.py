@@ -208,13 +208,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @asynccontextmanager
     async def lifespan(application: FastAPI) -> AsyncIterator[None]:
         engine = None
+        redis_client = None
         if cfg.database_url:
             engine = build_async_engine(cfg.database_url)
             application.state.db_engine = engine
             application.state.session_factory = build_session_factory(engine)
+        if cfg.redis_url:
+            try:
+                import redis.asyncio as aioredis
+
+                redis_client = aioredis.from_url(
+                    cfg.redis_url,
+                    socket_connect_timeout=cfg.readiness_check_timeout_seconds,
+                    socket_timeout=cfg.readiness_check_timeout_seconds,
+                )
+                application.state.redis_client = redis_client
+            except Exception:
+                logger.warning("Redis async client initialization failed")
         try:
             yield
         finally:
+            if redis_client is not None:
+                await redis_client.aclose()
             if engine is not None:
                 await engine.dispose()
 
@@ -230,6 +245,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.settings = cfg
     app.state.db_engine = None
     app.state.session_factory = None
+    app.state.redis_client = None
 
     # Explicit CORS allowlist only; credentials disabled until cookie auth is configured in Phase 2.
     if cfg.cors_origins_list:

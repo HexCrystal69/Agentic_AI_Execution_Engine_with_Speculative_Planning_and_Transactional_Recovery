@@ -17,8 +17,14 @@ from agent_engine.auth.service import AuthService
 from agent_engine.core.config import Settings
 from agent_engine.core.logging import correlation_id_ctx
 from agent_engine.domain.schemas import StrictModel
+from agent_engine.security.rate_limit import (
+    SlidingWindowRateLimiter,
+    parse_trusted_proxies,
+    resolve_client_ip,
+)
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+auth_rate_limiter = SlidingWindowRateLimiter(window_seconds=60)
 
 
 class RegisterTenantRequest(StrictModel):
@@ -54,6 +60,16 @@ class TokenResponse(StrictModel):
     role: str
 
 
+async def _enforce_ip_limit(request: Request, settings: Settings, bucket: str) -> None:
+    redis_client = getattr(request.app.state, "redis_client", None)
+    client_ip = resolve_client_ip(request, parse_trusted_proxies(settings.trusted_proxy_cidrs))
+    await auth_rate_limiter.check(
+        key=f"rl:auth:{bucket}:ip:{client_ip}",
+        limit=settings.auth_rate_limit_per_ip_per_minute,
+        redis_client=redis_client,
+    )
+
+
 @router.post("/register", status_code=201)
 async def register_tenant(
     payload: RegisterTenantRequest,
@@ -61,6 +77,7 @@ async def register_tenant(
     session: AsyncSession = Depends(get_db_session),
 ) -> dict[str, str]:
     settings: Settings = request.app.state.settings
+    await _enforce_ip_limit(request, settings, "register")
     service = AuthService(session, settings)
     tenant, user, membership = await service.register_tenant_admin(
         tenant_name=payload.tenant_name,
@@ -84,6 +101,13 @@ async def login(
     session: AsyncSession = Depends(get_db_session),
 ) -> TokenResponse:
     settings: Settings = request.app.state.settings
+    redis_client = getattr(request.app.state, "redis_client", None)
+    await _enforce_ip_limit(request, settings, "login")
+    await auth_rate_limiter.check(
+        key=f"rl:auth:login:acct:{payload.email.strip().lower()}",
+        limit=settings.auth_rate_limit_per_account_per_minute,
+        redis_client=redis_client,
+    )
     service = AuthService(session, settings)
     try:
         pair = await service.login(
@@ -114,6 +138,7 @@ async def refresh_tokens(
     session: AsyncSession = Depends(get_db_session),
 ) -> TokenResponse:
     settings: Settings = request.app.state.settings
+    await _enforce_ip_limit(request, settings, "refresh")
     service = AuthService(session, settings)
     try:
         pair = await service.refresh(

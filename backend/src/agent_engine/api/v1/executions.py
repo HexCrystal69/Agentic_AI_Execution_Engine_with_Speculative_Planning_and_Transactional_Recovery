@@ -22,8 +22,10 @@ from agent_engine.state.repositories import (
     SqlAuditRepository,
     SqlExecutionEventRepository,
     SqlExecutionRepository,
+    SqlIdempotencyRepository,
     SqlOutboxRepository,
     SqlWorkflowRepository,
+    canonical_json_hash,
 )
 
 router = APIRouter(prefix="/api/v1/executions", tags=["executions"])
@@ -49,7 +51,24 @@ async def start_execution(
     exec_repo = SqlExecutionRepository(session)
     wf_repo = SqlWorkflowRepository(session)
 
-    # Idempotent replay check scoped to caller's tenant.
+    # Idempotent replay check scoped to caller's tenant AND bound to request payload hash.
+    req_hash = canonical_json_hash(payload.model_dump(mode="json"))
+    idem_repo = SqlIdempotencyRepository(session)
+    existing_idem = await idem_repo.get(
+        tenant_id=principal.tenant_id,
+        scope="execution.start",
+        key=idempotency_key,
+    )
+    if existing_idem is not None:
+        if existing_idem.request_hash != req_hash:
+            raise HTTPException(
+                status_code=409,
+                detail="Idempotency-Key was already used with a different request payload.",
+            )
+        replay_body = dict(existing_idem.response_body)
+        replay_body["idempotent_replay"] = True
+        return replay_body
+
     existing = await exec_repo.get_by_idempotency_key(
         tenant_id=principal.tenant_id,
         idempotency_key=idempotency_key,
@@ -125,8 +144,7 @@ async def start_execution(
         decision="allow",
         correlation_id=cid,
     )
-    await session.commit()
-    return {
+    response_body: dict[str, object] = {
         "id": execution.id,
         "workflow_id": execution.workflow_id,
         "workflow_version_id": execution.workflow_version_id,
@@ -134,6 +152,16 @@ async def start_execution(
         "status": execution.status,
         "idempotent_replay": False,
     }
+    await idem_repo.save(
+        tenant_id=principal.tenant_id,
+        scope="execution.start",
+        key=idempotency_key,
+        request_hash=req_hash,
+        response_status=201,
+        response_body=response_body,
+    )
+    await session.commit()
+    return response_body
 
 
 @router.get("")

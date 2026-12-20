@@ -379,15 +379,16 @@ class DurableDagRuntime:
         error_payload: dict[str, Any] | None = None
         retryable = False
         try:
-            output = await asyncio.wait_for(
+            candidate = await asyncio.wait_for(
                 runner(node, upstream_outputs, attempt_no),
                 timeout=float(node.timeout_seconds),
             )
-            encoded_len = len(json.dumps(output, default=str).encode())
+            encoded_len = len(json.dumps(candidate, default=str).encode())
             if encoded_len > self._max_stored_output_bytes:
                 raise NonRetryableTaskError(
                     f"Task output exceeds max_stored_output_bytes ({encoded_len})."
                 )
+            output = candidate
         except asyncio.TimeoutError:
             error_payload = {"type": "TIMEOUT", "message": "Task exceeded timeout."}
             retryable = True

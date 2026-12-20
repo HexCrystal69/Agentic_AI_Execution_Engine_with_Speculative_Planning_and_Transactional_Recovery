@@ -351,6 +351,7 @@ async def test_sequential_parallel_failure_retry_and_checkpoint_recovery() -> No
         )
         tid_p, _u, ex_par = await _seed_execution(factory, par_dag, mode="parallel")
 
+        barrier = asyncio.Barrier(3)
         active_now = 0
         max_concurrent = 0
 
@@ -360,7 +361,8 @@ async def test_sequential_parallel_failure_retry_and_checkpoint_recovery() -> No
                 active_now += 1
                 max_concurrent = max(max_concurrent, active_now)
                 try:
-                    await asyncio.sleep(0.15)
+                    # Mathematically proves all 3 independent branches execute concurrently.
+                    await asyncio.wait_for(barrier.wait(), timeout=5.0)
                 finally:
                     active_now -= 1
             return {"ok": True}
@@ -369,7 +371,7 @@ async def test_sequential_parallel_failure_retry_and_checkpoint_recovery() -> No
             tenant_id=tid_p, execution_id=ex_par, runner=par_runner
         )
         assert done_par.status == ExecutionState.COMMITTED.value
-        assert max_concurrent == 3  # All 3 independent branches ran concurrently!
+        assert max_concurrent == 3
 
         # 3. Retryable failure succeeds on retry.
         retry_dag = WorkflowDagSpec(

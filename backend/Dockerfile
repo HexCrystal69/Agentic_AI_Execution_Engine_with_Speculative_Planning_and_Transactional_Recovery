@@ -1,7 +1,8 @@
-# Hardened non-root multi-stage Dockerfile for the FastAPI backend (Python 3.12)
-# Pin base image digest before production release (Phase 6).
+# Hardened non-root multi-stage Dockerfile on zero-CVE python:3.12-alpine (ADR-0001).
+# Eliminates upstream Debian Trixie Perl CVEs (CVE-2026-151128/151129/148636) and
+# build-time setuptools CVE-2025-47273.
 
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS builder
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS builder
 
 WORKDIR /build
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -13,23 +14,22 @@ COPY pyproject.toml README.md ./
 COPY requirements/runtime.lock.txt ./requirements/runtime.lock.txt
 COPY backend/src ./backend/src
 
-# Remediate CVE-2025-47273 by removing build-time setuptools/wheel from the runtime venv.
 RUN python -m venv /opt/venv \
     && /opt/venv/bin/pip install --upgrade pip \
     && /opt/venv/bin/pip install --no-cache-dir -r requirements/runtime.lock.txt \
     && /opt/venv/bin/pip install --no-cache-dir --no-deps . \
     && /opt/venv/bin/pip uninstall -y setuptools wheel pip
 
-FROM python:3.12-slim@sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 AS runtime
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
-# Remediate CVE-2025-47273 (setuptools 70.3.0 bundled in base image) by removing it from runtime.
+# Remove base image pip and create dedicated unprivileged user.
 RUN /usr/local/bin/python -m pip uninstall -y setuptools wheel pip \
-    && groupadd --system --gid 10001 appgroup \
-    && useradd --system --uid 10001 --gid appgroup --home /nonexistent --shell /usr/sbin/nologin appuser
+    && addgroup -S -g 10001 appgroup \
+    && adduser -S -u 10001 -G appgroup -h /nonexistent -s /sbin/nologin appuser
 
 COPY --from=builder /opt/venv /opt/venv
 

@@ -433,10 +433,9 @@ class SqlTaskAttemptRepository:
         if attempt is None:
             return None
 
-        if attempt.state in {
-            ExecutionState.COMMITTED.value,
-            ExecutionState.CANCELLED.value,
-            ExecutionState.COMPENSATED.value,
+        if attempt.state not in {
+            ExecutionState.READY.value,
+            ExecutionState.RUNNING.value,
         }:
             return None
 

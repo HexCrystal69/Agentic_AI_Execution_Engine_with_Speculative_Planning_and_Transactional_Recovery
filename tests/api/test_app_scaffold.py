@@ -15,7 +15,7 @@ def test_health_live_and_ready(client: TestClient) -> None:
     ready = client.get("/health/ready")
     assert ready.status_code == 200
     body = ready.json()
-    assert body["phase"] == "2-durable-runtime"
+    assert body["phase"] == "2-closure"
     assert body["dependencies"]["postgres"] == "not_configured"
 
 

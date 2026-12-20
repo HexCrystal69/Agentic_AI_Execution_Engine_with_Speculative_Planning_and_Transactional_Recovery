@@ -57,12 +57,22 @@ async def readiness(request: Request) -> JSONResponse:
             deps["redis"] = "unavailable"
             healthy = False
 
+    llm_provider = getattr(request.app.state, "llm_provider", None)
+    if settings.llm_provider == "ollama" and llm_provider is not None:
+        try:
+            ok = await asyncio.wait_for(llm_provider.check_available(), timeout=timeout)
+            deps["ollama"] = "ok" if ok else "unavailable"
+        except Exception:
+            deps["ollama"] = "unavailable"
+    else:
+        deps["ollama"] = "disabled"
+
     status_code = 200 if healthy else 503
     return JSONResponse(
         status_code=status_code,
         content={
             "status": "ok" if healthy else "degraded",
-            "phase": "2-closure",
+            "phase": "4-5",
             "app_env": settings.app_env,
             "version": __version__,
             "schema_version": SCHEMA_VERSION,

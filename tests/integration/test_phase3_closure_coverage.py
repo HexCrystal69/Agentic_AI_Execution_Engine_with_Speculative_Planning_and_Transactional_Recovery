@@ -153,7 +153,7 @@ async def test_workflows_plan_endpoint_fail_closed_and_provenance() -> None:
     app.state.db_engine = engine
     app.state.session_factory = factory
     try:
-        tid, op_email, _, pw, _, _ = await _seed_tenant_users(factory)
+        _tid, op_email, _, pw, _, _ = await _seed_tenant_users(factory)
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as ac:
             tok = (
                 await ac.post(

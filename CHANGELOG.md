@@ -3,6 +3,16 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.5.0] - 2026-12-20 — Persistent Spec, Phase 4 Closure & Phase 5 Full-Stack Core
+
+### Added
+- Persistent session instructions & traceability: `AGENTS.md`, `docs/development/{PHASE_04_REQUIREMENTS,PHASE_05_REQUIREMENTS,REQUIREMENTS_TRACEABILITY,CONTINUATION}.md`.
+- ADRs: `docs/adr/0008-hardened-postgres-and-redis8-upgrade.md` and `docs/adr/0009-adaptive-speculation-and-occ-protocol.md`.
+- Hardened SBOMs: `docs/sbom/postgres-hardened.spdx.json` (63 pkgs), `docs/sbom/redis-hardened.spdx.json` (31 pkgs).
+- Phase 4 closure: 5 execution policies & adaptive utility scheduler (`commit/speculation.py`), OCC absent-key `pg_advisory_xact_lock` serialization & single-winner guard (`commit/coordinator.py`), versioned RBAC `CompensationRegistry` (`commit/compensation_registry.py`), SHA-256 verified selective checkpointing (`commit/checkpoints.py`), 4 live PG demos (`demos/phase4_demos.py`), fair 5-policy & 7-variant ablation benchmarks (`benchmarks/phase4_fair_and_ablations.py`), Ollama lifespan init & `/health/ready` probe.
+- Phase 5 backend APIs & observability: `observability/metrics.py` (`/metrics`), `api/v1/dashboard.py` (`/overview`, SSE `/stream`, `/checkpoints`, `/recovery/summary`, `/compensations/contracts`, `/workers`, `/benchmarks`, `/settings/runtime`).
+- Phase 5 frontend (`frontend/`): React 18 + strict TS + Vite + Tailwind + React Flow + TanStack Query + Recharts + Lucide + Vitest + multi-stage `nginx-unprivileged` Docker image with CSP & same-origin API proxy wired into `docker-compose.yml` (`127.0.0.1:8080`).
+
 ## [0.4.0] - 2026-12-20 — Zero-CVE Data Stack, Phase 3 Closure & Phase 4 Speculative Execution / Transactional Recovery
 
 ### Security & Container Remediation

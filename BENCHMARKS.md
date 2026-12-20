@@ -5,7 +5,27 @@
 
 ---
 
-## 1. Phase 4 Speculative Execution & OCC Benchmarks (Real PostgreSQL 16)
+## 1. Phase 4 Fair 5-Policy Comparison & 7-Variant Ablations (`n=30` Each)
+
+- **Command:** `python benchmarks/phase4_fair_and_ablations.py`
+- **Raw Output:** `benchmarks/raw/phase4_fair_policies.jsonl` (`30` rows), `benchmarks/raw/phase4_ablations.jsonl` (`7` rows)
+- **Methodology Note:** All 5 policies evaluated with identical `120 ms` control-plane commit overhead and identical candidates (`b1`, duplicate `b2_dup`, alternative `b3_alt`). Modeled E2E reflects scheduling decisions with measured `n=30` scheduling overhead (`5` warm-up runs excluded).
+
+| Policy | Tier (ms) | Conflict | Budget | Conf | Admitted | Wasted Cost | Modeled E2E (ms) | Beneficial |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `sequential` / `parallel` | 50 | 0.05 | 50 | 0.80 | 0.0 | 0.0 | 200.0 | baseline |
+| `speculative_fixed` | 50 | 0.05 | 50 | 0.80 | 3.0 | 14.0 | 173.9 | true |
+| `speculative_adaptive` | 50 | 0.05 | 50 | 0.80 | **0.0** | **0.0** | 200.0 | false (auto-skip) |
+| `speculative_fixed` | 1500 | 0.05 | 50 | 0.80 | 3.0 | 14.0 | 1737.0 | true |
+| `speculative_adaptive` | 1500 | 0.05 | 50 | 0.80 | **2.0** | **8.0** | 1782.6 | true (-43% waste) |
+| `speculative_confidence` | 1500 | 0.05 | 10 | 0.35 | 0.0 | 0.0 | 2520.0 | false |
+| `speculative_adaptive` | 1500 | 0.05 | 10 | 0.35 | **1.0** | **0.0** | **1987.8** | true |
+
+**Ablation Key Finding (`1500 ms`, conflict `0.15`, budget `30.0`, conf `0.75`, `n=30`):** `full_adaptive` admits `2.0` branches (`wasted_cost=8.0`), while **`no_deduplication`** admits `3.0` branches (`wasted_cost=14.0`, **+75% wasted computation**).
+
+---
+
+## 2. Phase 4 Real-PostgreSQL Speculative Execution & OCC Benchmarks
 
 - **Command:** `BENCHMARK_TRIALS=10 python benchmarks/phase4_benchmarks.py` (inside `agent-engine-dev:local` connected to `agent-engine-postgres:16-hardened`)
 - **Raw Output File:** `benchmarks/raw/phase4_speculative.jsonl`

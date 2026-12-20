@@ -19,6 +19,7 @@ from agent_engine import __version__
 from agent_engine.api.health import router as health_router
 from agent_engine.api.v1.approvals import router as approvals_router
 from agent_engine.api.v1.auth import router as auth_router
+from agent_engine.api.v1.dashboard import router as dashboard_router
 from agent_engine.api.v1.executions import router as executions_router
 from agent_engine.api.v1.routes import router as v1_router
 from agent_engine.api.v1.tools import router as tools_router
@@ -251,6 +252,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = None
     app.state.redis_client = None
     app.state.llm_provider = None
+    if cfg.llm_provider == "ollama":
+        try:
+            from agent_engine.llm.ollama import OllamaProvider
+
+            app.state.llm_provider = OllamaProvider(
+                base_url=cfg.ollama_base_url,
+                model=cfg.ollama_default_model,
+            )
+        except Exception:
+            logger.warning("Ollama provider initialization failed; planning endpoints fail closed")
     registry = ZeroTrustToolRegistry()
     register_builtin_tools(registry)
     app.state.tool_registry = registry
@@ -323,4 +334,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(executions_router)
     app.include_router(approvals_router)
     app.include_router(tools_router)
+    app.include_router(dashboard_router)
     return app

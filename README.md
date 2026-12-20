@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Phases 0–4 implemented & verified (all 4 containers 0C/0H/0M/0L; paused prior to Phase 5 frontend) | Type: B.Tech final-year major project
+Status: Phase 4 closed (core) | Phase 5 full-stack dashboard & observability core built & verified (paused prior to Playwright/ZAP/Phase 6) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 
@@ -14,10 +14,10 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 - [x] Python 3.12+, FastAPI, Pydantic, SQLAlchemy and Alembic. *(Evidence: Docker Python `3.12.16` per `ADR-0001`, `backend/src/agent_engine/state/models.py`, `backend/alembic/versions/ed67afbc0a05_phase2_initial_schema.py`)*
 - [x] PostgreSQL for durable execution state, Redis for caching and coordination, Celery for distributed workers. *(Evidence: digest-pinned `docker-compose.yml`, `workers/celery_app.py`, live worker commit verified)*
-- [ ] React, TypeScript and WebSockets/SSE for the dashboard.
+- [x] React, TypeScript and WebSockets/SSE for the dashboard. *(Evidence: `frontend/` React 18 + TS strict + Vite + React Flow + Recharts, durable SSE `/api/v1/executions/{id}/stream`)*
 - [x] Provider-independent LLM interface supporting local Ollama and cloud models; optional MCP tool adapter. *(Evidence: `llm/provider.py`, `llm/ollama.py` live-verified on RTX 5070 Ti `qwen3:8b`, `llm/openai_compat.py`, `tools/mcp_adapter.py`)*
 - [ ] Docker Compose, pytest, Playwright, OpenTelemetry and GitHub Actions.
-- [ ] Record architecture decisions and pin supported dependency versions.
+- [x] Record architecture decisions and pin supported dependency versions. *(Evidence: `docs/adr/0001..0009`, `requirements/*.hashed.lock.txt`, `frontend/package-lock.json`)*
 
 ## 3. Architecture and requirements
 
@@ -150,7 +150,7 @@ Build a secure, observable, fault-tolerant runtime for AI agents that executes d
 
 ## 11. Observability and deployment
 
-- [ ] Implement correlated structured logs, traces, metrics and audit records with sensitive-data redaction.
+- [x] Implement correlated structured logs, traces, metrics and audit records with sensitive-data redaction. *(Evidence: `core/logging.py`, `observability/metrics.py` `/metrics`, `audit_records`, `api/v1/dashboard.py`)*
 - [ ] Monitor queue depth, worker health, execution errors, latency, cost and recovery events.
 - [ ] Configure health/readiness endpoints, alerts, resource limits and graceful shutdown.
 - [ ] Provide reproducible Docker Compose setup, environment template without secrets and migration commands.

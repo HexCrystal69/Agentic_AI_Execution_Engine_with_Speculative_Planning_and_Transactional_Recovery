@@ -38,6 +38,18 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Phase 4 Closure & Phase 5 Core Full-Stack (2026-12-20)
+- **Backend static & SAST (`agent-engine-dev:local`, Python `3.12.16`):**
+  - `ruff format --check`: **`97 files already formatted`** | `ruff check`: exit `0` | `mypy backend/src` (strict): **`Success: no issues found in 72 source files`** | `bandit`: exit `0` (`0` findings).
+- **Backend tests with explicit branch coverage (`--cov-branch`):**
+  - **`104 passed, 0 failed, 2 upstream warnings in 28.73s`**
+  - **Statement coverage:** **`90.32%`** (`4,070 / 4,506`) | **Branch coverage:** **`82.27%`** (`668 / 812`) | **Combined:** **`87.89%`**.
+  - Verified all 4 Phase 4 demos (`demos/phase4_demos.py`), all 5 execution policies, adaptive utility/dedup/history/early-cancel, RBAC compensation registry, SHA-256 checkpoint integrity + corruption skipping, Prometheus `/metrics`, durable SSE `/stream` with `Last-Event-ID`, `/overview`, `/checkpoints`, `/recovery/summary`, `/workers`, `/benchmarks`, `/settings/runtime` (`403` for operator).
+- **Hardened container audit:** PG `PID 1` = `postgres:postgres`, `gosu` absent, `2,988` apk db lines; Redis `8.12.2` `NOAUTH` enforced, `2,066` apk db lines, Celery `inspect ping` = `OK pong`; refreshed SBOMs (`docs/sbom/postgres-hardened.spdx.json`, `redis-hardened.spdx.json`).
+- **Frontend (`frontend/`, Node `v24.16.0`):**
+  - `tsc --noEmit`: `0` errors | `vite build`: `2.82s` (`index` `23.12 kB` gz, `dag` `56.06 kB` gz, `react` `59.82 kB` gz, `charts` `109.62 kB` gz) | `vitest run`: **`2 passed`** (`App.test.tsx`).
+- **Not yet run:** Playwright E2E, axe/WCAG automation, OWASP ZAP baseline DAST, Trivy, live container-to-Ollama smoke run, real app screenshots.
+
 ### Phase 4 — Speculative Execution, OCC, Saga Compensation & Zero-CVE Stack (2026-12-20)
 - **Runtime:** `agent-engine-dev:local` (Python `3.12.16`) on Docker `internal` network with **`agent-engine-postgres:16-hardened`** (`0C/0H/0M/0L`) & **`agent-engine-redis:8-hardened`** (`0C/0H/0M/0L`).
 - **Alembic migration `p4a000000001`:** `upgrade head -> downgrade -1 -> upgrade head` passed (`28 tables`, `p4a000000001 (head)`).

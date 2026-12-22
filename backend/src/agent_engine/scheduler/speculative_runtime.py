@@ -1,4 +1,14 @@
-"""Speculative branch execution runtime backed by isolated state, OCC & CommitCoordinator."""
+"""Speculative branch execution runtime backed by isolated state, OCC & CommitCoordinator.
+
+Supports two explicit winner contracts:
+- ``ranked_best`` (default, ``early_commit=False``): waits for all admitted branches and
+  deterministically selects the highest-scoring valid candidate via ``select_winner``.
+- ``first_eligible`` (opt-in, ``early_commit=True``): incrementally observes completions
+  with a bounded ``asyncio.wait(..., return_when=FIRST_COMPLETED)`` loop, validates each
+  candidate deterministically (stable ``branch_id`` order on simultaneous completion),
+  commits the first eligible validated winner atomically in PostgreSQL while slow siblings
+  are still running, then cancels and drains remaining local tasks collecting all errors.
+"""
 
 from __future__ import annotations
 
@@ -50,6 +60,14 @@ class SpeculativeGroupResult:
     wasted_cost: float
     total_cost: float
     elapsed_ms: float
+    time_to_commit_ms: float | None = None
+    cleanup_ms: float = 0.0
+    winner_contract: str = "ranked_best"
+    timed_out: bool = False
+    cancelled: bool = False
+    cancelled_local_tasks: int = 0
+    rejected_candidates: tuple[tuple[str, str], ...] = ()
+    branch_errors: tuple[tuple[str, str], ...] = ()
 
 
 class SpeculativeExecutionRuntime:
@@ -63,12 +81,65 @@ class SpeculativeExecutionRuntime:
         state_store: SpeculativeStateStore | None = None,
         lease_seconds: int = 30,
         worker_id: str = "spec-coordinator",
+        early_commit: bool = False,
+        deadline_seconds: float | None = None,
     ) -> None:
         self._session_factory = session_factory
         self._policy = policy or SpeculationPolicyEngine(enabled=True, max_branches_per_group=3)
         self._state_store = state_store or SpeculativeStateStore()
         self._lease_seconds = lease_seconds
         self._worker_id = worker_id
+        self._early_commit = early_commit
+        self._deadline_seconds = deadline_seconds
+
+    async def _drain_tasks(
+        self,
+        pending: set[asyncio.Task[tuple[SpeculativeBranchSpec, bool, float, float, dict[str, Any], BranchSnapshot, str | None]]],
+        task_to_branch: dict[asyncio.Task[Any], str],
+        errors_out: list[tuple[str, str]],
+    ) -> int:
+        if not pending:
+            return 0
+        for task in pending:
+            task.cancel()
+        outcomes = await asyncio.gather(*pending, return_exceptions=True)
+        for task, outcome in zip(pending, outcomes, strict=True):
+            if isinstance(outcome, BaseException) and not isinstance(
+                outcome, asyncio.CancelledError
+            ):
+                errors_out.append((task_to_branch.get(task, "unknown"), type(outcome).__name__))
+        return len(pending)
+
+    async def _commit_candidate(
+        self,
+        *,
+        tenant_id: str,
+        execution_id: str,
+        spec_group_id: str,
+        spec: SpeculativeBranchSpec,
+        attempt_id: str,
+        fence: int,
+        output: dict[str, Any],
+        snap: BranchSnapshot,
+        correlation_id: str,
+    ) -> CommitResult:
+        async with self._session_factory() as session:
+            coord = CommitCoordinator(session)
+            result = await coord.commit_attempt(
+                tenant_id=tenant_id,
+                execution_id=execution_id,
+                attempt_id=attempt_id,
+                fencing_token=fence,
+                expected_read_versions=snap.read_versions,
+                write_set=snap.write_set,
+                output=output,
+                side_effect_class=spec.side_effect_class,
+                spec_group_id=spec_group_id,
+                branch_id=spec.branch_id,
+                correlation_id=correlation_id,
+            )
+            await session.commit()
+            return result
 
     async def execute_spec_group(
         self,
@@ -83,8 +154,15 @@ class SpeculativeExecutionRuntime:
         available_gpu_slots: int = 1,
         base_keys: Sequence[str] = (),
         correlation_id: str = "spec",
+        early_commit: bool | None = None,
+        deadline_seconds: float | None = None,
+        cancel_event: asyncio.Event | None = None,
     ) -> SpeculativeGroupResult:
         t0 = time.perf_counter()
+        use_early = self._early_commit if early_commit is None else early_commit
+        contract = "first_eligible" if use_early else "ranked_best"
+        eff_deadline = self._deadline_seconds if deadline_seconds is None else deadline_seconds
+
         admitted: list[SpeculativeBranchSpec] = []
         rejected: list[tuple[str, str]] = []
 
@@ -119,12 +197,13 @@ class SpeculativeExecutionRuntime:
                 wasted_cost=0.0,
                 total_cost=0.0,
                 elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+                winner_contract=contract,
             )
 
         # 2. Load base OCC snapshot & register authoritative TaskAttempt + SpeculationBranch rows.
         base_values: dict[str, dict[str, Any]] = {}
         base_versions: dict[str, int] = {}
-        attempt_map: dict[str, tuple[str, int]] = {}  # branch_id -> (attempt_id, fencing_token)
+        attempt_map: dict[str, tuple[str, int]] = {}
 
         async with self._session_factory() as session:
             if base_keys:
@@ -179,28 +258,31 @@ class SpeculativeExecutionRuntime:
                         f"Failed to acquire lease for speculative attempt {attempt.id}."
                     )
                 attempt.state = ExecutionState.SPECULATIVE.value
-                branch_row = SpeculationBranch(
-                    tenant_id=tenant_id,
-                    execution_id=execution_id,
-                    spec_group_id=spec_group_id,
-                    branch_id=spec.branch_id,
-                    node_id=node_id,
-                    attempt_id=attempt.id,
-                    confidence=spec.confidence,
-                    estimated_cost=spec.estimated_cost,
-                    actual_cost=spec.estimated_cost,
-                    state=ExecutionState.SPECULATIVE.value,
-                    outcome="active",
+                session.add(
+                    SpeculationBranch(
+                        tenant_id=tenant_id,
+                        execution_id=execution_id,
+                        spec_group_id=spec_group_id,
+                        branch_id=spec.branch_id,
+                        node_id=node_id,
+                        attempt_id=attempt.id,
+                        confidence=spec.confidence,
+                        estimated_cost=spec.estimated_cost,
+                        actual_cost=spec.estimated_cost,
+                        state=ExecutionState.SPECULATIVE.value,
+                        outcome="active",
+                    )
                 )
-                session.add(branch_row)
                 attempt_map[spec.branch_id] = (attempt.id, fence)
             task.attempt_count += len(admitted)
             await session.commit()
 
-        # 3. Execute all admitted branches concurrently inside isolated spec/<branch_id> workspaces.
+        # 3. Execute admitted branches inside isolated spec/<branch_id> workspaces.
         async def _run_branch(
             spec: SpeculativeBranchSpec,
-        ) -> tuple[SpeculativeBranchSpec, bool, float, float, dict[str, Any], BranchSnapshot]:
+        ) -> tuple[
+            SpeculativeBranchSpec, bool, float, float, dict[str, Any], BranchSnapshot, str | None
+        ]:
             ws = self._state_store.create(
                 execution_id=execution_id,
                 branch_id=spec.branch_id,
@@ -208,72 +290,221 @@ class SpeculativeExecutionRuntime:
                 base_versions=base_versions,
             )
             b_start = time.perf_counter()
+            err_kind: str | None = None
             try:
                 output = await spec.executor(ws)
                 valid, score = validator(output)
-            except Exception:
+            except asyncio.CancelledError:
+                raise
+            except Exception as exc:
                 output = {}
                 valid, score = False, 0.0
+                err_kind = type(exc).__name__
             latency = (time.perf_counter() - b_start) * 1000.0
-            return spec, valid, score, latency, output, ws.snapshot()
+            return spec, valid, score, latency, output, ws.snapshot(), err_kind
 
-        results = await asyncio.gather(*(_run_branch(s) for s in admitted))
         total_cost = sum(s.estimated_cost for s in admitted)
-
-        candidates: list[BranchCandidate] = []
-        result_by_branch: dict[
-            str, tuple[dict[str, Any], BranchSnapshot, SpeculativeBranchSpec]
-        ] = {}
-        for spec, valid, score, latency, output, snap in results:
-            result_by_branch[spec.branch_id] = (output, snap, spec)
-            if valid:
-                aid, _ = attempt_map[spec.branch_id]
-                candidates.append(
-                    BranchCandidate(
-                        branch_id=spec.branch_id,
-                        attempt_id=aid,
-                        score=score,
-                        estimated_cost=spec.estimated_cost,
-                        latency_ms=latency,
-                    )
-                )
-
-        winner = select_winner(candidates)
+        rejected_candidates: list[tuple[str, str]] = []
+        branch_errors: list[tuple[str, str]] = []
+        time_to_commit_ms: float | None = None
+        cleanup_ms = 0.0
+        cancelled_local_tasks = 0
+        timed_out = False
+        was_cancelled = False
         commit_result: CommitResult | None = None
         committed = False
+        winner_branch_id: str | None = None
         wasted_cost = total_cost
 
         try:
-            async with self._session_factory() as session:
-                coord = CommitCoordinator(session)
+            if not use_early:
+                # Default ranked-best contract: wait for all branches, pick highest score.
+                results = await asyncio.gather(*(_run_branch(s) for s in admitted))
+                candidates: list[BranchCandidate] = []
+                by_branch: dict[
+                    str, tuple[dict[str, Any], BranchSnapshot, SpeculativeBranchSpec]
+                ] = {}
+                for spec, valid, score, latency, output, snap, err_kind in results:
+                    by_branch[spec.branch_id] = (output, snap, spec)
+                    if err_kind is not None:
+                        branch_errors.append((spec.branch_id, err_kind))
+                        rejected_candidates.append((spec.branch_id, f"exception:{err_kind}"))
+                    elif not valid:
+                        rejected_candidates.append((spec.branch_id, "invalid_output"))
+                    else:
+                        aid, _ = attempt_map[spec.branch_id]
+                        candidates.append(
+                            BranchCandidate(
+                                branch_id=spec.branch_id,
+                                attempt_id=aid,
+                                score=score,
+                                estimated_cost=spec.estimated_cost,
+                                latency_ms=latency,
+                            )
+                        )
+                winner = select_winner(candidates)
                 if winner is not None:
-                    win_output, win_snap, win_spec = result_by_branch[winner.branch_id]
-                    win_attempt_id, win_fence = attempt_map[winner.branch_id]
-                    commit_result = await coord.commit_attempt(
+                    win_out, win_snap, win_spec = by_branch[winner.branch_id]
+                    win_aid, win_fence = attempt_map[winner.branch_id]
+                    commit_result = await self._commit_candidate(
                         tenant_id=tenant_id,
                         execution_id=execution_id,
-                        attempt_id=win_attempt_id,
-                        fencing_token=win_fence,
-                        expected_read_versions=win_snap.read_versions,
-                        write_set=win_snap.write_set,
-                        output=win_output,
-                        side_effect_class=win_spec.side_effect_class,
                         spec_group_id=spec_group_id,
-                        branch_id=winner.branch_id,
+                        spec=win_spec,
+                        attempt_id=win_aid,
+                        fence=win_fence,
+                        output=win_out,
+                        snap=win_snap,
                         correlation_id=correlation_id,
                     )
                     committed = commit_result.committed
                     if committed:
+                        time_to_commit_ms = (time.perf_counter() - t0) * 1000.0
+                        winner_branch_id = winner.branch_id
                         wasted_cost = total_cost - win_spec.estimated_cost
-                await session.commit()
+            else:
+                # Opt-in safe FIRST_COMPLETED loop: commit first eligible valid winner atomically,
+                # then cancel and drain remaining local tasks.
+                deadline = (
+                    (time.monotonic() + eff_deadline) if eff_deadline is not None else None
+                )
+                task_to_branch: dict[asyncio.Task[Any], str] = {}
+                pending: set[
+                    asyncio.Task[
+                        tuple[
+                            SpeculativeBranchSpec,
+                            bool,
+                            float,
+                            float,
+                            dict[str, Any],
+                            BranchSnapshot,
+                            str | None,
+                        ]
+                    ]
+                ] = set()
+                for spec in admitted:
+                    tk = asyncio.create_task(_run_branch(spec), name=f"spec:{spec.branch_id}")
+                    task_to_branch[tk] = spec.branch_id
+                    pending.add(tk)
+
+                while pending:
+                    if cancel_event is not None and cancel_event.is_set():
+                        was_cancelled = True
+                        tc0 = time.perf_counter()
+                        cancelled_local_tasks += await self._drain_tasks(
+                            pending, task_to_branch, branch_errors
+                        )
+                        cleanup_ms = (time.perf_counter() - tc0) * 1000.0
+                        pending.clear()
+                        break
+
+                    timeout: float | None = None
+                    if deadline is not None:
+                        timeout = deadline - time.monotonic()
+                        if timeout <= 0:
+                            timed_out = True
+                            tc0 = time.perf_counter()
+                            cancelled_local_tasks += await self._drain_tasks(
+                                pending, task_to_branch, branch_errors
+                            )
+                            cleanup_ms = (time.perf_counter() - tc0) * 1000.0
+                            pending.clear()
+                            break
+
+                    done, pending = await asyncio.wait(
+                        pending, timeout=timeout, return_when=asyncio.FIRST_COMPLETED
+                    )
+                    if not done:
+                        timed_out = True
+                        tc0 = time.perf_counter()
+                        cancelled_local_tasks += await self._drain_tasks(
+                            pending, task_to_branch, branch_errors
+                        )
+                        cleanup_ms = (time.perf_counter() - tc0) * 1000.0
+                        pending.clear()
+                        break
+
+                    # Stable deterministic ordering for simultaneous completions.
+                    for tk in sorted(done, key=lambda t: task_to_branch.get(t, "")):
+                        bid = task_to_branch.get(tk, "unknown")
+                        if tk.cancelled():
+                            rejected_candidates.append((bid, "cancelled"))
+                            continue
+                        exc = tk.exception()
+                        if exc is not None:
+                            branch_errors.append((bid, type(exc).__name__))
+                            rejected_candidates.append((bid, f"exception:{type(exc).__name__}"))
+                            continue
+                        spec, valid, _score, _lat, output, snap, err_kind = tk.result()
+                        if err_kind is not None:
+                            branch_errors.append((spec.branch_id, err_kind))
+                            rejected_candidates.append((spec.branch_id, f"exception:{err_kind}"))
+                            continue
+                        if not valid:
+                            rejected_candidates.append((spec.branch_id, "invalid_output"))
+                            continue
+                        if cancel_event is not None and cancel_event.is_set():
+                            was_cancelled = True
+                            break
+
+                        aid, fence = attempt_map[spec.branch_id]
+                        res = await self._commit_candidate(
+                            tenant_id=tenant_id,
+                            execution_id=execution_id,
+                            spec_group_id=spec_group_id,
+                            spec=spec,
+                            attempt_id=aid,
+                            fence=fence,
+                            output=output,
+                            snap=snap,
+                            correlation_id=correlation_id,
+                        )
+                        commit_result = res
+                        if res.committed:
+                            committed = True
+                            winner_branch_id = spec.branch_id
+                            time_to_commit_ms = (time.perf_counter() - t0) * 1000.0
+                            wasted_cost = total_cost - spec.estimated_cost
+                            tc0 = time.perf_counter()
+                            cancelled_local_tasks += await self._drain_tasks(
+                                pending, task_to_branch, branch_errors
+                            )
+                            cleanup_ms = (time.perf_counter() - tc0) * 1000.0
+                            pending.clear()
+                            break
+                        if res.reason in {"spec_group_already_won", "execution_cancelled"}:
+                            was_cancelled = res.reason == "execution_cancelled"
+                            tc0 = time.perf_counter()
+                            cancelled_local_tasks += await self._drain_tasks(
+                                pending, task_to_branch, branch_errors
+                            )
+                            cleanup_ms = (time.perf_counter() - tc0) * 1000.0
+                            pending.clear()
+                            break
+                        # Recoverable commit rejection (e.g. occ_conflict): continue with siblings.
+                        rejected_candidates.append((spec.branch_id, res.reason or "rejected"))
+
+                    if committed or was_cancelled or (
+                        commit_result is not None
+                        and commit_result.reason == "spec_group_already_won"
+                    ):
+                        break
+                    if cancel_event is not None and cancel_event.is_set() and pending:
+                        was_cancelled = True
+                        tc0 = time.perf_counter()
+                        cancelled_local_tasks += await self._drain_tasks(
+                            pending, task_to_branch, branch_errors
+                        )
+                        cleanup_ms = (time.perf_counter() - tc0) * 1000.0
+                        pending.clear()
+                        break
         finally:
-            # Always discard isolated branch workspaces after commit/abort.
             for spec in admitted:
                 self._state_store.discard(execution_id=execution_id, branch_id=spec.branch_id)
 
         return SpeculativeGroupResult(
             spec_group_id=spec_group_id,
-            winner_branch_id=winner.branch_id if winner else None,
+            winner_branch_id=winner_branch_id,
             committed=committed,
             commit_result=commit_result,
             admitted_branches=tuple(s.branch_id for s in admitted),
@@ -281,4 +512,12 @@ class SpeculativeExecutionRuntime:
             wasted_cost=wasted_cost,
             total_cost=total_cost,
             elapsed_ms=(time.perf_counter() - t0) * 1000.0,
+            time_to_commit_ms=time_to_commit_ms,
+            cleanup_ms=cleanup_ms,
+            winner_contract=contract,
+            timed_out=timed_out,
+            cancelled=was_cancelled,
+            cancelled_local_tasks=cancelled_local_tasks,
+            rejected_candidates=tuple(rejected_candidates),
+            branch_errors=tuple(branch_errors),
         )

@@ -74,6 +74,7 @@ markers = [
 [tool.coverage.run]
 source = ["agent_engine"]
 branch = true
+concurrency = ["greenlet", "thread"]
 omit = ["*/__pycache__/*", "*/tests/*"]
 
 [tool.coverage.report]

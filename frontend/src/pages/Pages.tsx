@@ -197,7 +197,9 @@ export function WorkflowsPage() {
         >
           <option value="sequential">sequential</option>
           <option value="parallel">parallel</option>
-          <option value="speculative">speculative (fixed / confidence / adaptive)</option>
+          <option value="speculative_fixed">speculative_fixed</option>
+          <option value="speculative_confidence">speculative_confidence</option>
+          <option value="speculative_adaptive">speculative_adaptive</option>
         </select>
         <button
           type="button"

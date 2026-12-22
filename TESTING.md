@@ -38,6 +38,15 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Prompt 9 — Frontend Coverage (`92.11%`), Safe `FIRST_COMPLETED` Refactor & Greenlet Diagnosis (2026-12-22)
+- **Frontend Vitest + v8 Coverage (`reports/frontend-coverage/coverage-summary.json`):**
+  - **`16 passed, 0 failed`** (`4` test files: `App.test.tsx`, `phase6.test.tsx`, `prompt9.test.tsx`, `prompt9_pages.test.tsx`)
+  - **All files:** **`92.11%` statements/lines**, **`85.11%` branches**, `82.52%` functions (*both overall `85%` statement & branch targets met!*)
+  - Key modules: `App.tsx` `100%` stmts, `DagViewer.tsx` `100%`, `Layout.tsx` `100%`, `src/lib/sse.ts` `96.72%` stmts / `95.23%` branches, `src/lib/auth.tsx` `97.95%` stmts / `89.47%` branches, `src/pages/Pages.tsx` `93.03%` stmts / `86.92%` branches, `src/components/DagEditor.tsx` `86.98%` stmts / `75.43%` branches.
+  - `tsc --noEmit`: `0` errors | `vite build`: `9.48s` (`0` errors).
+- **Backend tests written (NOT YET EXECUTED — Docker Desktop daemon stopped after server restart):**
+  - `tests/unit/test_prompt9_early_commit_barriers.py`, `tests/unit/test_prompt9_branch_lifts.py`, `pyproject.toml` (`concurrency = ["greenlet", "thread"]`).
+
 ### Prompt 8 — Closure Verification, Concurrency Bug Fixes, 7/7 Demos, 7/7 Fault Drills & 450-Trial Matched Benchmark (2026-12-21)
 - **Fresh post-fix Coverage.py (`reports/coverage.json`, `reports/htmlcov/`, `scripts/analyze_coverage.py`):**
   - **`109 passed, 0 failed, 2 upstream warnings in 51.47s`**

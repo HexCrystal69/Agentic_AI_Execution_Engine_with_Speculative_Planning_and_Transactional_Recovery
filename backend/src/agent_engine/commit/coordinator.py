@@ -24,6 +24,7 @@ from agent_engine.state.models import (
     StateKV,
     TaskAttempt,
     TaskExecution,
+    WorkflowExecution,
 )
 from agent_engine.state.repositories import (
     SqlExecutionEventRepository,
@@ -157,7 +158,31 @@ class CommitCoordinator:
                 f"(attempt presented {fencing_token})."
             )
 
+        # Recheck authoritative execution-level cancellation before mutating state
+        # (unless this is an idempotent replay of an already-committed attempt).
         current_state = ExecutionState(attempt.state)
+        if current_state != ExecutionState.COMMITTED:
+            exec_row = (
+                await self._session.execute(
+                    select(WorkflowExecution.cancel_requested, WorkflowExecution.status).where(
+                        WorkflowExecution.id == execution_id,
+                        WorkflowExecution.tenant_id == tenant_id,
+                    )
+                )
+            ).one_or_none()
+            if exec_row is not None and (
+                bool(exec_row[0]) or str(exec_row[1]) == ExecutionState.CANCELLED.value
+            ):
+                return CommitResult(
+                    committed=False,
+                    conflict_report=None,
+                    attempt_id=attempt.id,
+                    node_id=attempt.node_id,
+                    fencing_token=fencing_token,
+                    new_versions={},
+                    cancelled_siblings=0,
+                    reason="execution_cancelled",
+                )
         if current_state == ExecutionState.COMMITTED:
             # Idempotent duplicate commit delivery: return committed without re-applying writes.
             return CommitResult(

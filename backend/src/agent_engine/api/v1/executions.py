@@ -42,7 +42,14 @@ router = APIRouter(prefix="/api/v1/executions", tags=["executions"])
 class StartExecutionRequest(StrictModel):
     workflow_id: str = Field(min_length=1, max_length=36)
     workflow_version_id: str | None = Field(default=None, max_length=36)
-    mode: Literal["sequential", "parallel", "speculative"] = "parallel"
+    mode: Literal[
+        "sequential",
+        "parallel",
+        "speculative",
+        "speculative_fixed",
+        "speculative_confidence",
+        "speculative_adaptive",
+    ] = "parallel"
     root_input: dict[str, Any] = Field(default_factory=dict)
     budget_limit: dict[str, Any] = Field(default_factory=dict)
 
@@ -190,12 +197,21 @@ async def start_execution(
 
     dag = WorkflowDagSpec.model_validate(wv.dag_json)
     cid = correlation_id_ctx.get() or "unknown"
+    # Map explicit 5-policy names to canonical DB mode while preserving policy metadata.
+    db_mode = (
+        "speculative"
+        if payload.mode.startswith("speculative_")
+        else payload.mode
+    )
+    root_input = dict(payload.root_input)
+    if payload.mode.startswith("speculative_"):
+        root_input.setdefault("execution_policy", payload.mode)
     execution = await exec_repo.create_execution(
         tenant_id=principal.tenant_id,
         workflow_id=wv.workflow_id,
         workflow_version_id=wv.id,
-        mode=payload.mode,
-        root_input=payload.root_input,
+        mode=db_mode,
+        root_input=root_input,
         budget_limit=payload.budget_limit,
         correlation_id=cid,
         created_by=principal.user_id,

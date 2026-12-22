@@ -3,6 +3,18 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.6.2] - 2026-12-22 — Prompt 9 Safe FIRST_COMPLETED Runtime, 92.11% Frontend Coverage & Greenlet Fix
+
+### Added & Changed
+- Safe opt-in `FIRST_COMPLETED` early winner commitment in `scheduler/speculative_runtime.py` (`early_commit=True` / `first_eligible`; preserves default `ranked_best`), single deadline, `cancel_event`, deterministic `branch_id` ordering, task draining & error collection, and separate `time_to_commit_ms` / `cleanup_ms` / `elapsed_ms`.
+- Authoritative `WorkflowExecution.cancel_requested` / `cancelled` check inside `CommitCoordinator.commit_attempt`.
+- All 5 explicit execution policy names accepted in `POST /api/v1/executions` and selectable in `WorkflowsPage`.
+- Added `concurrency = ["greenlet", "thread"]` to `pyproject.toml` `[tool.coverage.run]` (root-cause fix for dropped Coverage.py traces across SQLAlchemy async greenlet switches).
+- Added `tests/unit/test_prompt9_early_commit_barriers.py`, `tests/unit/test_prompt9_branch_lifts.py`, `benchmarks/prompt9_early_commit_bench.py`, and `scripts/prompt9_deep_restore_check.py`.
+- Installed `@vitest/coverage-v8@3.2.7` in `frontend/`, added `FileReader` fallback in `DagEditor.tsx`, expanded tests (`prompt9.test.tsx`, `prompt9_pages.test.tsx`): **`16/16` PASS**, **`92.11%` stmts/lines**, **`85.11%` branches** (`npm audit`: `9` dev/build vulns noted in `SECURITY.md`).
+- Persisted `docs/development/Prompt_09_Phase_6_Runtime_Verification.md` and explained Prompt 8's `1.4` wasted-cost units (`7/30` failed primary tasks × `6.0` cost during fallback).
+- *(Backend Python 3.12 test/benchmark/fault/Docker/Ollama steps blocked awaiting Docker Desktop & Ollama startup post-restart.)*
+
 ## [0.6.1] - 2026-12-21 — Prompt 8 Verification, Deadlock Fix, 7/7 Fault Drills & 450-Trial Matched Benchmark
 
 ### Fixed

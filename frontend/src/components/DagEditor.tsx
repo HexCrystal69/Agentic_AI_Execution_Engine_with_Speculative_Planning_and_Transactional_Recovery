@@ -295,7 +295,14 @@ export function DagEditor({ onSaved }: { onSaved: () => void }) {
             className="sr-only"
             onChange={(e) => {
               const file = e.target.files?.[0];
-              if (file) void file.text().then(importJson);
+              if (!file) return;
+              if (typeof file.text === "function") {
+                void file.text().then(importJson);
+              } else {
+                const reader = new FileReader();
+                reader.onload = () => importJson(String(reader.result ?? ""));
+                reader.readAsText(file);
+              }
             }}
           />
         </label>

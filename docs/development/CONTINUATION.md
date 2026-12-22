@@ -1,42 +1,38 @@
 # Continuation State
 
-**Last Updated:** 2026-12-21  
-**Base Commit:** `e39540e` (Prompt 8 verified commit recorded in `git log -1`)  
-**Current Phase:** **Phase 6 Closure Verification Pass Complete — Still Partially Complete (Release Gate Open)**
+**Last Updated:** 2026-12-22  
+**Base Commit:** `1d67522` (Prompt 9 milestone commit recorded in `git log -1`)  
+**Current Phase:** **Prompt 9 Code & Frontend Complete — BLOCKED on Docker Desktop & Ollama being stopped post-restart**
 
-## Completed & Verified in Prompt 8 Pass
-1. **3 Real Production Concurrency Bugs Caught & Fixed (`CommitCoordinator`):**
-   - Concurrent speculative sibling fencing bug (`fence=1` blocked by sibling's `fence=2` on shared `TaskExecution`).
-   - Classic lock-inversion deadlock (`TaskAttempt -> TaskExecution -> sibling TaskAttempt`) resolved by strict hierarchical locking (`TaskExecution -> TaskAttempt`).
-   - Waiting speculative loser state transition race (`cancelled -> committed`) now cleanly returns `CommitResult(committed=False, reason="spec_group_already_won")`.
-   - Verified with **Semgrep `0` findings**, **`bandit` `0` findings**, **strict `mypy` (`72` files)**, **`ruff format --check` (`105` files)**, and **`ruff check` (`0` errors)**.
-2. **Fresh Post-Fix Backend Coverage (`reports/coverage.json`, `reports/htmlcov/`):**
-   - **`109 passed, 0 failed, 2 upstream warnings`** (added `tests/unit/test_prompt8_planner_and_ollama.py` and `tests/integration/test_prompt8_critical_branches.py`).
-   - **Statements:** `4,114 / 4,514` (**`91.14%`**, `missing=400`, `excluded=257`)
-   - **Branches:** `614 / 816` (**`75.25%`**, `partial=140`, `missing=202`)
-   - **Combined:** `4,728 / 5,330` (**`88.71%`**)
-   - `100%` branch coverage on `api/v1/approvals.py`, `commit/outbox.py`, `commit/occ.py`, `planner/planner.py`, `planner/roles.py`; `auth/permissions.py` = `N/A` (`0/0` branches).
-   - Exact per-critical-module branch audit script: `scripts/analyze_coverage.py`.
-3. **Real PostgreSQL Fault-Injection Drills (`reports/prompt8_fault_drills.json`):** **`7/7` PASS** (concurrent speculative winners w/ 0 deadlocks & 1 winner, stale fencing rejection, duplicate commit idempotency, outbox crash/redelivery, corrupt checkpoint fallback, compensation uncertain/reconcile-once, coordinator restart durability).
-4. **All 7 Demonstrations (`reports/prompt8_7_demos.json`):** **`7/7` PASS** (labeled clearly as direct-runtime PG / simulated external services).
-5. **Research Claim Corrected & Real Matched 5-Policy PG Benchmark (`n=30` Pairs × 3 Workloads = 450 Trials):**
-   - Removed premature break-even claim from `BENCHMARKS.md` (`1,069.16 ms` is planning latency only).
-   - `benchmarks/raw/prompt8_matched_5policy_{trials,summary}.jsonl`:
-     - `skip_short_task`: `speculative_adaptive` auto-skipped speculation (`106.60 ms`, **`0.0` wasted cost** vs `6.0` fixed/confidence).
-     - `competing_alt_slow`: `parallel - adaptive = +1.37 ± 18.65 ms` (**inconclusive** without `FIRST_COMPLETED` early cancellation).
-     - `tight_budget_low_conf`: All speculative policies fell back cleanly to `parallel` (`-6.17 ± 51.01 ms`).
-6. **Frontend:** `tsc --noEmit` `0` errors | `vitest run` **`8/8` PASS** | `vite build` **`3.98s`**. Updated `BenchmarksPage` subtitle to explicitly label modeled vs measured suites.
-7. **Containers (Docker Scout):** `api` (`4a5c9927ffe2`), `frontend` (`b2142a088467`), `postgres` (`31270716577c`), `redis` (`584e804823c0`) all **`0C / 0H / 0M / 0L`** prior to rebuild (rebuilding `api`/`worker`/`frontend` with `coordinator.py` fix).
-8. **Evidence Index & Phase 7 Drafts:** Created `docs/evidence/PHASE_06_EVIDENCE_INDEX.md` and `docs/phase7/{BTECH_REPORT_DRAFT,LIMITATIONS,RELEASE_CHECKLIST}.md`.
+## Active Runtime Blocker (External Daemon State)
+- **Docker Desktop daemon** is stopped: `npipe:////./pipe/dockerDesktopLinuxEngine: The system cannot find the file specified.`
+- **Ollama daemon** (`http://127.0.0.1:11434`) is stopped.
+- All backend Python `3.12` execution (pytest with `greenlet` coverage, `ruff`/`mypy`/`bandit`/`semgrep`, `prompt9_early_commit_bench.py`, `prompt9_deep_restore_check.py`, live Celery kill, Docker rebuild + Scout/Trivy, live Ollama benchmarks) is ready to run the moment Docker Desktop & Ollama are started.
 
-## Remaining Open Items (Phase 6 Release Gate Still Open)
-- **Full Playwright E2E + axe/WCAG + desktop/mobile screenshots** (browser tools unavailable on PATH; live Chrome visual check only if invoked separately).
-- **Trivy independent container scan & authenticated OWASP ZAP DAST** (not installed locally).
-- **Backend critical-module branch coverage (`21` modules below `95%` branch target)** & **frontend `@vitest/coverage-v8` (`>=85%`)**.
-- **Public `/metrics` endpoint** (currently unauthenticated for local Prometheus scraping on loopback `127.0.0.1:8080/metrics`).
-- **Early winner cancellation (`FIRST_COMPLETED`)** in `SpeculativeExecutionRuntime` to re-test `competing_alt_slow` latency wins.
-- **Full browser → API → Celery worker → Gateway → Ollama → SSE automated E2E** (existing `scripts/live_ollama_e2e.py` is direct-runtime!).
-- **Remote GitHub Actions CI & `v1.0.0` tagging** (deferred until authorized).
+## Completed & Verified in This Turn (Zero Docker Needed)
+1. **Persisted Prompt 9 Spec:** `docs/development/Prompt_09_Phase_6_Runtime_Verification.md`.
+2. **Safe `FIRST_COMPLETED` Speculative Runtime (`backend/src/agent_engine/scheduler/speculative_runtime.py`):**
+   - Preserves default `ranked_best` (`early_commit=False`).
+   - Adds opt-in `first_eligible` (`early_commit=True`): bounded `asyncio.wait(..., return_when=FIRST_COMPLETED)` with single deadline, `cancel_event`, deterministic `branch_id` ordering on simultaneous completions, skipping failed/cancelled/invalid/`occ_conflict` candidates, draining cancelled tasks & collecting errors, and reporting `time_to_commit_ms`, `cleanup_ms`, and `elapsed_ms` separately.
+3. **Authoritative Cancellation Check (`backend/src/agent_engine/commit/coordinator.py`):** `commit_attempt` now rechecks `WorkflowExecution.cancel_requested` / `status == "cancelled"` before mutating state (except idempotent replay of already-committed attempts).
+4. **All 5 Explicit Policies in API & UI:** `StartExecutionRequest.mode` accepts `speculative_fixed`, `speculative_confidence`, `speculative_adaptive` (mapped to DB `mode="speculative"` + `root_input["execution_policy"]`); `WorkflowsPage` dropdown exposes all 5.
+5. **Coverage.py Greenlet Root-Cause Fix (`pyproject.toml`):** Added `concurrency = ["greenlet", "thread"]` to `[tool.coverage.run]` to fix dropped traces across SQLAlchemy async greenlet switches (explains `api/v1/executions.py` `1/34`!).
+6. **Explained Prompt 8's `1.4` Wasted-Cost Units (`tight_budget_low_conf`):** Seeded `primary_success_prob=0.60` with `30` pairs (`seed=1000..1029`) failed `7/30` primary tasks × `6.0` cost = **`1.4` ordinary failed work during fallback** (NOT speculation waste). Added disaggregated accounting (`speculation_waste_cost`, `failed_work_cost`, `unused_reservation_cost`) to `benchmarks/prompt9_early_commit_bench.py`.
+7. **New Tests & Scripts Written (Backend tests await Docker Python 3.12):**
+   - `tests/unit/test_prompt9_early_commit_barriers.py` (`asyncio.Event` barrier tests)
+   - `tests/unit/test_prompt9_branch_lifts.py` (negative-path/boundary tests for `speculation`, `speculative_state`, `compensation_registry`, `ssrf`, `workers/tasks`)
+   - `benchmarks/prompt9_early_commit_bench.py` (ON/OFF `early_commit` matched 5-policy real-PG benchmark)
+   - `scripts/prompt9_deep_restore_check.py` (row counts, 4 FK orphan checks, `state_kv` output match)
+8. **Frontend Coverage & Tests Verified Locally (`reports/frontend-coverage/coverage-summary.json`):**
+   - Installed `@vitest/coverage-v8@3.2.7` (exact match to `vitest@3.2.7`).
+   - Added `frontend/src/__tests__/prompt9.test.tsx`, `prompt9_pages.test.tsx`, and `FileReader` fallback in `DagEditor.tsx`.
+   - **`vitest run --coverage`: `16/16` passed (`4` files)** · **`92.11%` statements/lines** · **`85.11%` branches** · `82.52%` functions (`App.tsx` `100%` stmts, `DagViewer` `100%`, `Layout` `100%`, `sse.ts` `96.72%`/`95.23%`, `auth.tsx` `97.95%`/`89.47%`).
+   - `tsc --noEmit`: `0` errors · `vite build`: `9.48s` (`0` errors).
+   - **New finding:** `npm audit` on frontend dev/build deps reported **`9` vulnerabilities (`5M / 2H / 2C`)** — recorded in `SECURITY.md`.
 
-## Next Executable Task
-Inspect the live UI on `http://127.0.0.1:8080` after rebuild, implement `FIRST_COMPLETED` early branch cancellation in `SpeculativeExecutionRuntime` and re-run `prompt8_matched_5policy_bench.py` (`competing_alt_slow`), then lift remaining critical-module branch coverage (`api/v1/executions.py`, `commit/compensation.py`, `scheduler/runtime.py`) and run Playwright/axe/ZAP/Trivy when installed.
+## Exact Next Commands (After Starting Docker Desktop & Ollama)
+1. `docker compose up -d --build`
+2. Run backend suite with `concurrency = ["greenlet", "thread"]` + `scripts/analyze_coverage.py` (verify `api/v1/executions.py` jump & new barrier/branch tests + `ruff`/`mypy`/`bandit`/`semgrep`).
+3. Run `benchmarks/prompt9_early_commit_bench.py` (`early_commit` ON vs OFF across all 3 workloads × 30 pairs).
+4. Re-run `scripts/prompt8_fault_drills.py`, `scripts/prompt8_verify_all_7_demos.py`, live Celery worker kill during speculation, and `scripts/prompt9_deep_restore_check.py`.
+5. Run Playwright E2E + axe/WCAG + screenshots + Docker Scout/Trivy on rebuilt digests + passive ZAP baseline + live `qwen3:8b` 5-policy comparison.

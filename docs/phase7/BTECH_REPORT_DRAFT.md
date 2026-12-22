@@ -1,6 +1,6 @@
 # Phase 7 Draft — B.Tech Major Project Report Outline
 
-> **Draft Status:** Working draft populated strictly with verified local evidence as of Prompt 8. Items marked `[PENDING]` require final Phase 6/7 execution before publication or defense.
+> **Draft Status:** Updated with verified Prompt 11 evidence (`fb9d232`, `E:\phase6_prompt11_evidence.zip`). Items marked `[PENDING]` remain open before final publication or defense.
 
 ## 1. Title
 **Agentic AI Execution Engine with Speculative Planning and Transactional Recovery**
@@ -9,24 +9,36 @@
 Conventional agentic orchestration frameworks execute tool calls sequentially or via naive parallelism without durable speculative branch isolation, optimistic concurrency control, cryptographic action approvals, or saga-based compensation. This project implements its own core execution engine in Python `3.12` backed by PostgreSQL `16`, Redis `8`, Celery workers, local Ollama `qwen3:8b`, and a React/TypeScript control plane:
 1. Formal execution state machine & deterministic bounded DAG validator.
 2. Zero-trust Tool Gateway with server-enforced side-effect gating (`INV-02`, `INV-08`), SSRF/DNS-rebinding defenses, prompt-injection data framing, and HMAC-bound single-use human approvals.
-3. Speculative branch execution in isolated namespaces (`spec/<branch_id>`) with `CommitCoordinator`, advisory-locked OCC phantom protection, hierarchical deadlock-free locking (`TaskExecution -> TaskAttempt`), and at-most-one committed winner per speculation group.
+3. Speculative branch execution in isolated namespaces (`spec/<branch_id>`) with `CommitCoordinator`, advisory-locked OCC phantom protection, hierarchical deadlock-free locking (`TaskExecution -> TaskAttempt`), opt-in safe `FIRST_COMPLETED` early commitment, and at-most-one committed winner per speculation group.
 4. Transactional outbox (`SKIP LOCKED`), SHA-256 verified selective checkpoint recovery, and versioned RBAC saga compensation handlers.
-5. Zero-CVE container stack across all 5 deployment services (Docker Scout `0C/0H/0M/0L`).
+5. Hardened 5-service Docker topology with `0` Trivy vulnerabilities, `0C/0H/0M/0L` Docker Scout, `0` `npm audit` findings, and `0` axe WCAG violations on login and overview.
 
 ## 3. Empirical Evaluation (Verified Evidence Only)
-- **Live local planning (`qwen3:8b`, RTX 5070 Ti, `n=10`, +1 warm-up):** `10/10` valid DAGs, `1,069.16 ms` mean latency (`CI95=±9.94 ms`), `370` mean tokens, `$0.00` external API cost. *(Planning latency only — NOT a speculative speedup claim.)*
-- **Prompt 9 Early-Commit ON/OFF Real PostgreSQL Benchmark (`n=30` pairs × 3 workloads × 7 configs = `630` trials, fixed-plan scheduler comparison):**
-  - `competing_alt_slow` (`160 ms` primary / `60 ms` alt, `50%` primary success): **`parallel - speculative_adaptive_early = +120.63 ± 18.35 ms`** (`median +116.15 ms`, **`favors_adaptive: true`**, **1.64× faster mean / 1.76× faster median**, cleanup overhead `0.05 ms`). Turning safe `FIRST_COMPLETED` early commit ON reduced `speculative_adaptive` mean latency from **`287.59 ms` → `187.94 ms` (`~100 ms` saved directly!)** at the trade-off of `6.0` units of discarded sibling speculation cost vs `3.0` ordinary failed-work cost on `parallel`.
-  - `skip_short_task` (`15 ms`): `speculative_adaptive` automatically skipped speculation (`117.37–122.90 ms`, **`0.0` speculation waste** vs `6.0` for fixed/confidence).
-  - `tight_budget_low_conf` (`budget=10`, `conf=0.35`): All speculative policies fell back cleanly to `parallel` (`0.0` speculation waste, `1.6` ordinary failed-work cost).
-- **Deep Backup-Restore Verification (`13/13` tables, quiescent):** `counts_match: true`, `0` FK orphans across all 4 checks, `sample_state_kv_match: true`.
-- **Backend & Frontend Test Suites:** Backend **`118/118` PASS (`93.68%` stmts, `82.10%` br, `91.86%` combined)**; Frontend **`16/16` PASS (`92.11%` stmts, `85.11%` br)**.
-- **Real PostgreSQL fault-injection suite (`7/7` PASS):** Caught and fixed 3 genuine concurrency bugs (`CommitCoordinator` sibling fence rejection, lock-inversion deadlock, and cancelled-sibling state transition race).
-- **All 7 Demonstrations:** `7/7` PASS (`reports/prompt8_7_demos.json`).
+- **Single-Trace Live Browser Acceptance (`frontend/e2e/live-workflow.spec.ts`, `3/3` PASS):** Clean Chromium → AI Planner (`qwen3:8b` live) → immutable `WorkflowVersion` → `POST /api/v1/executions` → Redis Celery broker (`task_always_eager: false`) → isolated `worker` → `ZeroTrustToolGateway` (`data.inspect_schema`, `allow`) → PG commit → authenticated SSE (`6` unique seqs) → rendered output → browser reload verified. Changed fixture (`B=0, D=null`) changed output from `["B"]` to `["D"]`; second isolated tenant received HTTP `404` on SSE stream.
+- **Live 300-Trial Ollama `qwen3:8b` Benchmark (`benchmarks/raw/prompt11_live_300_*.json*`, `n=30`/policy/workload, real local inference per full objective-to-result trial, `100%` completion & correctness):**
 
-## 4. Pending Before Final Submission
-- `[PENDING]` Full browser + Celery worker + Ollama end-to-end trace & Playwright/axe screenshots.
-- `[PENDING]` OWASP ZAP DAST & independent Trivy container scan.
-- `[PENDING]` Raising backend critical-module branch coverage to `>=95%` & frontend coverage to `>=85%`.
-- `[PENDING]` Implementing `FIRST_COMPLETED` early branch cancellation and re-running `competing_alt_slow` (`n=30` pairs) to test actual latency reduction.
-- `[PENDING]` Remote GitHub Actions CI & final advisor review.
+| Workload | Policy | Trials | Spec% | Wasted Cost | Plan Mean (ms) | Exec Mean (ms) | E2E Mean (ms) | E2E Med (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|
+| `short_control` | `sequential` | 30 | 0% | 0.0 | 691.29 | 73.43 | 818.27 | 812.56 |
+| `short_control` | `parallel` | 30 | 0% | 0.0 | 693.19 | 72.93 | 820.32 | 808.59 |
+| `short_control` | `speculative_fixed` | 30 | 100% | 6.0 | 699.29 | 127.27 | 887.14 | 881.46 |
+| `short_control` | `speculative_confidence` | 30 | 100% | 6.0 | 689.92 | 136.71 | 880.09 | 876.53 |
+| `short_control` | **`speculative_adaptive`** | 30 | **0%** | **0.0** | 691.89 | **69.85** | **812.58** | **804.19** |
+| `competing_alt_strategies` | `sequential` | 30 | 0% | 3.2 | 718.53 | 252.04 | 1019.05 | 1025.74 |
+| `competing_alt_strategies` | `parallel` | 30 | 0% | 3.2 | 717.46 | 252.23 | 1025.76 | 1016.51 |
+| `competing_alt_strategies` | `speculative_fixed` | 30 | 100% | 6.0 | 720.04 | 173.85 | 946.19 | 925.84 |
+| `competing_alt_strategies` | `speculative_confidence` | 30 | 100% | 6.0 | 715.36 | 176.40 | 938.73 | 938.59 |
+| `competing_alt_strategies` | **`speculative_adaptive`** | 30 | **100%** | 6.0 | 710.42 | **177.34** | **939.71** | **928.67** |
+
+  - **Paired `parallel - speculative_adaptive` (`n=30` pairs):**
+    - `competing_alt_strategies`: **`+74.88 ± 22.73 ms` exec** (`median +78.33 ms`, `p95 +148.21 ms`), **`+86.05 ± 29.51 ms` full E2E** (`median +85.44 ms`, `p95 +215.48 ms`).
+    - `short_control`: `+3.09 ± 11.19 ms` exec / `+7.73 ± 18.29 ms` E2E (statistically neutral vs `parallel`, **`0.0` wasted speculation cost** vs `6.0` for fixed/confidence!).
+- **Separate Fixed-Plan Prompt 9 Early-Commit ON/OFF Benchmark (`630` real PG trials):** `parallel - speculative_adaptive_early = +120.63 ± 18.35 ms` (`1.64×` mean / `1.76×` median speedup, cleanup `0.05 ms`).
+- **Sustained Soak Test (`scripts/prompt11_soak_test.py`):** `40/40` real workflow+Celery+SSE executions completed (`concurrency=6`, `wall=5.34s`, `7.49 req/s` & `7.49 complete/s`, `errors=0`, `post_load_readiness_ok=true`).
+- **Worker-Kill & Deep Restore:** Takeover recovery `200.21 ms`, `stale_write_blocked=true`; quiescent restore `13/13` tables matched, `0` FK orphans.
+- **Fault Injection & Demos:** `7/7` PG fault drills PASS (fixed 3 `CommitCoordinator` concurrency bugs); `7/7` demonstrations PASS.
+
+## 4. Pending Before Final Defense / v1.0.0 Tag
+- `[PENDING]` Raising remaining critical-module branch coverage toward `>=95%` (tracked honestly in `REQUIREMENTS_TRACEABILITY.md`).
+- `[PENDING]` Restricting `/metrics` for non-local deployments.
+- `[PENDING]` Remote GitHub Actions CI & final advisor sign-off.

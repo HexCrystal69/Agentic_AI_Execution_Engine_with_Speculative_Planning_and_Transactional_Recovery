@@ -1,8 +1,14 @@
 # Continuation State
 
-**Last Updated:** 2026-12-22  
-**Base Commit:** `23569a5` (Prompt 11 changes ready for local commit on `main`)  
-**Current Phase:** **Prompt 11 Complete — Live Single-Trace E2E, `0` Axe Violations, `40/40` Soak, `300/300` Live Ollama Benchmark**
+**Last Updated:** 2026-12-23  
+**Base Commit:** `fb9d232` (Prompt 11 follow-up polish ready for local commit on `main`)  
+**Current Phase:** **Prompt 11 Follow-Up Complete — Active Auth ZAP DAST Remediated, `120/120` Backend (`93.20%`/`81.43%`), `23/23` Vitest v5 (`91.11%`/`82.27%`), Phase 7 Drafts Updated**
+
+## Verified Follow-Up Results
+1. **Active Authenticated OWASP ZAP DAST (`reports/zap_active_auth_summary.json`):** Scanned `133` URLs (`56` OpenAPI routes, ephemeral synthetic JWT): **`FAIL-NEW: 0 | PASS: 118 | WARN-NEW: 3`**. All 3 warnings remediated & verified live on rebuilt `api` (`442de0542292`): `%00` → **`422`** (was `500`), `approvals_ok=200`, `cross-origin-resource-policy: same-origin`. Regression test: `tests/api/test_zap_dast_regressions.py` (`1/1` PASS).
+2. **Backend Coverage (`reports/coverage.json`):** **`120/120` PASS** (+ `test_zap_dast_regressions.py` `1/1`), **`93.20%` stmts (`4,496/4,824`)**, **`81.43%` br (`754/926`)**, **`91.30%` combined (`5,250/5,750`)** (`workers/tasks.py` jumped `50.29%/29.63% → 94.15%/81.48%`).
+3. **Frontend Vitest v5 (`reports/frontend-coverage/coverage-summary.json`):** **`23/23` PASS**, **`91.11%` stmts**, **`92.85%` lines**, **`82.27%` branches** (`DagEditor.tsx` jumped `69.04%/54.54% → 90.47%/72.72%`).
+4. **Phase 7 Drafts Updated:** `docs/phase7/{BTECH_REPORT_DRAFT,LIMITATIONS,RELEASE_CHECKLIST}.md` updated strictly with verified Prompt 11 data.
 
 ## Verified Prompt 11 Results
 1. **Single-Trace Live Browser Acceptance (`frontend/e2e/live-workflow.spec.ts` → `reports/prompt11_browser_correlation.json`):**

@@ -3,6 +3,17 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.7.1] - 2026-12-23 — Active Authenticated ZAP DAST Fixes, Worker/DagEditor Coverage Lift & Phase 7 Drafts
+
+### Security & Fixes
+- Ran active authenticated OWASP ZAP API scan (`133` URLs, `56` OpenAPI routes, `PASS: 118`, `FAIL-NEW: 0`, `WARN-NEW: 3`).
+- Remediated all 3 active ZAP warnings: added strict `Query(pattern=...)` on `status`/`workflow_id` in `approvals.py` and `executions.py` (NUL byte `%00` returns `422` instead of `500`), and added `Cross-Origin-Resource-Policy: same-origin` to `_BASE_SECURITY_HEADERS` in `main.py` (`tests/api/test_zap_dast_regressions.py` PASS).
+
+### Tests & Documentation
+- Added `tests/integration/test_worker_tasks_full.py` (`workers/tasks.py` `50.29%/29.63% → 94.15%/81.48%`); backend suite **`120/120` PASS (`93.20%` stmts / `81.43%` br / `91.30%` combined)**.
+- Added `frontend/src/__tests__/dageditor_coverage.test.tsx` (`DagEditor.tsx` `69.04%/54.54% → 90.47%/72.72%`); Vitest v5 **`23/23` PASS (`91.11%` stmts / `92.85%` lines / `82.27%` br)**.
+- Updated `docs/phase7/{BTECH_REPORT_DRAFT,LIMITATIONS,RELEASE_CHECKLIST}.md` with verified Prompt 11 data and saved `reports/zap_active_auth_summary.json`.
+
 ## [0.7.0] - 2026-12-22 — Prompt 11 Single-Trace Browser-to-Worker Acceptance, 0 Axe Violations, 40/40 Soak & Live 300-Trial Bench
 
 ### Fixed & Wired (Minimal Production Integration)

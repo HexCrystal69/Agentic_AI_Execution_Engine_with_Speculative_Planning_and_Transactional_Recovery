@@ -1,0 +1,42 @@
+{
+  "tool": "ghcr.io/zaproxy/zaproxy:stable (zap-api-scan.py)",
+  "scope": "Active authenticated DAST against local Compose http://api:8000/openapi.json (ephemeral synthetic JWT via ZAP_AUTH_HEADER; no external hosts)",
+  "imported_openapi_urls": 56,
+  "total_urls_scanned": 133,
+  "summary": {
+    "PASS": 118,
+    "FAIL_NEW": 0,
+    "WARN_NEW": 3,
+    "IGNORE": 0
+  },
+  "warnings_found_and_remediated": [
+    {
+      "rule_id": 100000,
+      "title": "A Server Error response code was returned by the server (x4)",
+      "root_cause": "NUL byte (%00) in status/workflow_id query params rejected by PostgreSQL VARCHAR comparison (500)",
+      "remediation": "Strict Query(pattern=...) added to approvals.py and executions.py; now returns HTTP 422 (verified by tests/api/test_zap_dast_regressions.py)"
+    },
+    {
+      "rule_id": 90022,
+      "title": "Application Error Disclosure (x1)",
+      "root_cause": "Triggered by the 500 response above on /api/v1/approvals?status=%00",
+      "remediation": "Eliminated by strict query parameter validation returning 422"
+    },
+    {
+      "rule_id": 90004,
+      "title": "Cross-Origin-Resource-Policy Header Missing or Invalid (x13)",
+      "root_cause": "FastAPI _BASE_SECURITY_HEADERS omitted Cross-Origin-Resource-Policy",
+      "remediation": "Added (b'cross-origin-resource-policy', b'same-origin') in main.py (verified by tests/api/test_zap_dast_regressions.py)"
+    }
+  ],
+  "notable_active_checks_passed": [
+    "SQL Injection (40018/40019/40020/40021/40022/40027)",
+    "Cross Site Scripting (40012/40014/40016/40017/40026)",
+    "Remote OS Command Injection (90020/90037)",
+    "Path Traversal (6)",
+    "Server Side Template Injection (90035/90036)",
+    "Cloud Metadata / SSRF (90034)",
+    "XXE / Log4Shell / Spring4Shell / React2Shell (90023/40043/40045/40048)"
+  ],
+  "post_fix_retest": "Verified live on rebuilt api (442de0542292): /health/live emits cross-origin-resource-policy: same-origin; /api/v1/approvals?status=%00 -> 422; /api/v1/executions?status=%00 -> 422; /api/v1/approvals -> 200"
+}

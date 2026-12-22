@@ -356,8 +356,8 @@ async def start_execution(
 
 @router.get("")
 async def list_executions(
-    status: str | None = Query(default=None, max_length=32),
-    workflow_id: str | None = Query(default=None, max_length=36),
+    status: str | None = Query(default=None, max_length=32, pattern=r"^[a-z_]+$"),
+    workflow_id: str | None = Query(default=None, max_length=36, pattern=r"^[a-zA-Z0-9_-]+$"),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_READ)),

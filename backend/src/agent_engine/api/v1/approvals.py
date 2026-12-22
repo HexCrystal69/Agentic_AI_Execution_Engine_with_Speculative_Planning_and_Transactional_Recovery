@@ -62,7 +62,7 @@ async def create_approval(
 
 @router.get("")
 async def list_approvals(
-    status: str | None = Query(default=None, max_length=32),
+    status: str | None = Query(default=None, max_length=32, pattern=r"^[a-z_]+$"),
     offset: int = Query(default=0, ge=0),
     limit: int = Query(default=20, ge=1, le=100),
     principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.APPROVAL_READ)),

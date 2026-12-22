@@ -38,6 +38,12 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Prompt 11 Follow-Up — Worker/DagEditor Coverage Lift, Phase 7 Drafts & Active Authenticated ZAP DAST (2026-12-23)
+- **Backend (`tests/integration/test_worker_tasks_full.py` + `tests/api/test_zap_dast_regressions.py`):** **`120/120` PASS** (`+` `test_zap_dast_regressions.py` `1/1` PASS) — **`93.20%` stmts (`4,496/4,824`)**, **`81.43%` br (`754/926`)**, **`91.30%` combined (`5,250/5,750`)**. `workers/tasks.py` jumped `50.29%/29.63% → 94.15%/81.48%`!
+- **Frontend Vitest v5 (`dageditor_coverage.test.tsx`):** **`23/23` PASS** — **`91.11%` stmts**, **`92.85%` lines**, **`82.27%` branches** (`DagEditor.tsx` jumped `69.04%/54.54% → 90.47%/72.72%`; `StatusBadge`/`Layout`/`DagViewer` `100%`; `api.ts` `100%` stmts/lines; `sse.ts` `97.43%/95.23%` br; `auth.tsx` `96.29%/100%` lines).
+- **Active Authenticated OWASP ZAP DAST (`reports/zap_active_auth_summary.json`):** `133` URLs (`56` OpenAPI routes), **`PASS: 118 | FAIL-NEW: 0 | WARN-NEW: 3`**. All 3 warnings remediated (`%00` → `422`, `CORP: same-origin` header) with regression tests passing.
+- **Phase 7 Drafts Updated:** `docs/phase7/{BTECH_REPORT_DRAFT,LIMITATIONS,RELEASE_CHECKLIST}.md` updated strictly with verified `300/300` live Ollama benchmark, single-trace E2E, `40/40` soak, and security results.
+
 ### Prompt 11 — Single-Trace Live Browser-to-Worker Acceptance, `0` Axe Violations, Soak `40/40`, Vitest `85.11%` & Live 300-Trial Bench (2026-12-22)
 - **Single-Trace Live Browser Acceptance (`frontend/e2e/live-workflow.spec.ts` → `reports/prompt11_browser_correlation.json`):** **`3/3` Playwright PASS (`25.2s`)** — sign-in → AI Planner (`qwen3:8b` live) → Save immutable `WorkflowVersion` → Start exact version (`POST /api/v1/executions`) → Redis Celery dispatch (`task_always_eager: false`) → separate isolated worker (`557666ff5aab`) → `ZeroTrustToolGateway` (`data.inspect_schema`, `gateway_decision="allow"`) → PG commit → authenticated SSE (`6` unique seqs, `execution.dispatched`, `worker.task_committed`, `execution.committed`) → UI output → browser reload (same task ID & output) → changed Fixture D (`B=0` present, `D=null` missing!) → cross-tenant SSE `404`.
   - Pre-fix diagnostic preserved (JWT redacted): `reports/prompt11_diagnostic_before_fix.json` (HTTP `503 LLM provider is disabled`).

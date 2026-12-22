@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Prompt 9 verified (`118/118` backend `93.68%` stmts/`82.10%` br, `16/16` frontend `92.11%` stmts/`85.11%` br, **`+120.63 ± 18.35 ms`** early-commit speedup on `competing_alt_slow`, `7/7` fault drills, `7/7` demos, deep restore PASS; release gate open for Playwright/ZAP/Trivy/`npm audit`) | Type: B.Tech final-year major project
+Status: Prompt 10 verified (`0` npm vulns, Trivy `0` vulns on all 4 images, Scout `0C/0H/0M/0L`, ZAP baseline `FAIL-NEW: 0`, Playwright `2/2` + `6` screenshots + axe `0` critical, worker-kill `223.42ms`, load `6.92 exec/s` `0` errors, live Ollama 5-policy `50/50` equiv., `118/118` backend `93.68%` stmts/`82.10%` br, Prompt 9 early-commit **`+120.63 ± 18.35 ms`**) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 

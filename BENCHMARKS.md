@@ -22,6 +22,27 @@
 
 ---
 
+## 1.0 Prompt 10 Live Ollama `qwen3:8b` 5-Policy Benchmark & Correctness Equivalence (`50/50` Trials)
+
+- **Command:** `python benchmarks/prompt10_live_ollama_5policy_bench.py` (warmed `qwen3:8b` with `keep_alive: "10m"` over RTX 5070 Ti; `1` warm-up excluded; `10` live-generated plans × `5` counterbalanced execution policies = **`50` trials**).
+- **Raw Output:** `benchmarks/raw/prompt10_live_ollama_5policy_trials.jsonl` & `benchmarks/raw/prompt10_live_ollama_5policy_summary.jsonl`.
+- **Category:** **MEASURED LIVE `qwen3:8b` PLANNING + REAL POSTGRESQL 5-POLICY EXECUTION** *(planning stage shared across all 5 policies; execution uses an identical deterministic `read_only` contract across policies).*
+
+| Policy | Trials | Valid Rate | Correctness Equiv. | Shared Plan Mean ± CI95 (ms) | Exec Mean (ms) | Exec Median (ms) | Exec p95 (ms) | End-to-End Mean (ms) | End-to-End Median (ms) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `sequential` | 10 | **1.00** | **1.00** | 1088.85 ± 26.82 | 172.82 | 53.27 | 1078.34 | 1261.67 | 1124.28 |
+| `parallel` | 10 | **1.00** | **1.00** | 1088.85 ± 26.82 | 102.81 | 56.34 | 269.22 | 1191.65 | 1190.99 |
+| `speculative_fixed` | 10 | **1.00** | **1.00** | 1088.85 ± 26.82 | 178.99 | 130.06 | 418.15 | 1267.83 | 1226.82 |
+| `speculative_confidence` | 10 | **1.00** | **1.00** | 1088.85 ± 26.82 | 164.32 | 124.72 | 406.40 | 1253.17 | 1229.71 |
+| `speculative_adaptive` | 10 | **1.00** | **1.00** | 1088.85 ± 26.82 | 226.30 | 202.60 | 532.77 | 1315.15 | 1302.18 |
+
+**Key Findings:**
+- **Correctness Equivalence:** `50/50` (`100%`) across all five policies produced identical validated committed outputs.
+- **Honest Performance Interpretation:** For an **instant** deterministic `read_only` stub, speculative DB branch coordination overhead (`124–203 ms` med) exceeds the non-speculative path (`53–56 ms` med). Speculation delivers its statistically significant speedup when **slow competing alternatives** dominate branch latency, as demonstrated in the Prompt 9 `competing_alt_slow` suite (`+120.63 ± 18.35 ms`, `favors_adaptive: true`).
+- **Cold-start Note:** Ollama `qwen3:8b` unloads after ~5 min idle TTL, causing cold reload > `60s` (`LLMTimeoutError` enforced cleanly); pre-warming with `keep_alive: "10m"` yields `1,072.64 ms` median planning latency.
+
+---
+
 ## 1A. Prompt 9 Safe `FIRST_COMPLETED` Early-Commit ON/OFF Benchmark (`n=30` Pairs × 3 Workloads × 7 Configs = 630 Real PostgreSQL Trials)
 
 - **Command:** `SOURCE_REV=6b39fbd python benchmarks/prompt9_early_commit_bench.py` (Prompt 8 raw `450` trials preserved completely untouched).

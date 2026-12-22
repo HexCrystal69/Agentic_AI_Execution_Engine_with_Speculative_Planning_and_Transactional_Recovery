@@ -3,6 +3,21 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.6.3] - 2026-12-22 — Prompt 10 Zero-Vuln Remediation, Playwright E2E, Trivy/ZAP, Worker-Kill, Load & Live 5-Policy Ollama Bench
+
+### Fixed / Hardened
+- Upgraded `frontend/` devDeps to `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, and `jsdom@31.3.0`: eliminated all **`9` `npm audit` findings (`0 vulnerabilities`)** while keeping `16/16` tests passing.
+- Added `apk upgrade --no-cache` to `backend/Dockerfile` and `infra/postgres/Dockerfile` after independent Trivy `v0.77` caught Alpine OS CVEs (`sqlite-libs`, `busybox*`): post-patch Trivy reports **`0` vulnerabilities on all 4 distinct images**; post-rebuild Docker Scout confirms `0C / 0H / 0M / 0L` on `api` (`7df42a30e5f0`) and `postgres` (`16b4d2d8d344`).
+- Hardened `frontend/nginx.conf` with `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`, and `base-uri 'self'; form-action 'self'` (OWASP ZAP baseline `FAIL-NEW: 0 | PASS: 64 | WARN-NEW: 4`).
+- Fixed Ruff `B023` closure captures and Bandit `B101` asserts in Prompt 10 scripts (`ruff`/`mypy`/`bandit` clean).
+
+### Added & Verified
+- Installed `@playwright/test`, `@axe-core/playwright`, and Chromium `v1260` (`npm audit` still `0` vulns); created `frontend/playwright.config.ts`, `frontend/e2e/app.spec.ts`, and `scripts/prompt10_seed_e2e.py`.
+- Playwright E2E (`2/2` PASS, `2.80s`), `6` real PNG screenshots (`reports/screenshots/`), and axe-core reports (`0` critical violations; non-critical findings recorded in `TESTING.md`).
+- Live worker-kill mid-speculation recovery drill (`223.42 ms` takeover, stale fence blocked) + 20-request concurrent execution/SSE load test (`6.92 exec/s`, `0` errors).
+- Live Ollama `qwen3:8b` 5-policy benchmark (`50/50` trials, `100%` valid & correctness-equivalent across all 5 policies).
+- Persisted `docs/development/Prompt_10_Phase_6_Integration.md` and built sanitized evidence archive `reports/phase6_evidence_bundle.zip`.
+
 ## [0.6.2] - 2026-12-22 — Prompt 9 Safe FIRST_COMPLETED Runtime, 92.11% Frontend Coverage & Greenlet Fix
 
 ### Added & Changed

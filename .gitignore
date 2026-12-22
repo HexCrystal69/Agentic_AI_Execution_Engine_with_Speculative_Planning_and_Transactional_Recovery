@@ -54,3 +54,5 @@ benchmarks/raw/*.local.*
 Thumbs.db
 
 reports/htmlcov/
+frontend/test-results/
+reports/phase6_evidence_bundle.zip

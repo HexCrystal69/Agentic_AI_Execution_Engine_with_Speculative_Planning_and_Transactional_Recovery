@@ -38,6 +38,17 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Prompt 10 — Integration, Playwright E2E, Axe, Trivy, ZAP, Worker-Kill, Load & Live 5-Policy Ollama Bench (2026-12-22)
+- **Playwright E2E (`frontend/e2e/app.spec.ts` → `reports/playwright_results.json`):** **`2/2` PASS in `2.80s`** (Chromium `v1260` against live 5-service stack on `http://127.0.0.1:8080`): login desktop/mobile, Overview, Tab focus, Workflows (all 5 policies), DagEditor, Benchmarks, Executions, AI Planner, Audit Logs, Settings, Logout (`localStorage.length === 0`).
+- **Real Application Screenshots (`reports/screenshots/`):** `01_login_desktop.png`, `02_login_mobile.png`, `03_overview_desktop.png`, `04_workflows_dag_editor.png`, `05_benchmarks.png`, `06_executions.png`.
+- **Axe-core WCAG Audit (`reports/axe_login.json`, `reports/axe_overview.json`):** **`0` critical violations** on both pages. Non-critical findings recorded honestly: login (`1` serious `color-contrast`, `1` moderate `landmark-one-main`, `3` moderate `region` nodes); overview (`13` serious `color-contrast`, `1` serious `label-content-name-mismatch`).
+- **Frontend `vitest` v5.1.2 + `@vitest/coverage-v8@5.1.2` (`reports/frontend-coverage/coverage-summary.json`):** **`16/16` PASS**, `0` npm audit vulnerabilities (Vitest v5 stricter v8 counter: **`81.52%` stmts**, **`76.17%` branches**, **`84.10%` lines**, `78.62%` functions; vs Vitest 3's `92.11%`/`85.11%`).
+- **Worker-Kill Recovery & Workload Load Test (`scripts/prompt10_worker_kill_and_load.py` → `reports/prompt10_worker_kill_and_load.json`):** **`passed: true`**.
+  - Worker-kill mid-speculation: `dead_fence=1` → takeover worker committed `fencing_token=2` in **`223.42 ms`** → late redelivery `skipped_duplicate_or_leased` → `stale_write_blocked: true`.
+  - Load test (`http://frontend:8080`, `20` executions + SSE + cancels, concurrency `5`): **`errors=0`**, `wall=2.89s`, **`6.92 exec/s`**, `exec_create_ms`: `p50=295.89 / p95=552.69 ms`, `sse_stream_ms`: `p50=17.20 / p95=57.27 ms`.
+- **Live Ollama `qwen3:8b` 5-Policy Benchmark (`benchmarks/prompt10_live_ollama_5policy_bench.py`):** **`50/50` trials (`100%` valid & correctness-equivalent across all 5 policies)**; shared plan `1,088.85 ± 26.82 ms`.
+- **Still OPEN / NOT RUN:** Active authenticated OWASP ZAP DAST, browser-initiated single-trace Ollama+Celery correlation test, lifting remaining `19` backend critical modules toward `95%` branch coverage, fixing non-critical axe contrast/landmark findings, and remote GitHub Actions CI.
+
 ### Prompt 9 — Live Verification Complete: Greenlet Coverage (`91.86%`), `118/118` Backend, `16/16` Frontend (`92.11%`), `630`-Trial Early-Commit Benchmark & Deep Restore (2026-12-22)
 - **Backend (`agent-engine-dev:local`, Python `3.12.16`, `concurrency = ["greenlet", "thread"]`):**
   - **`118 passed, 0 failed, 2 upstream warnings in 45.34s`**

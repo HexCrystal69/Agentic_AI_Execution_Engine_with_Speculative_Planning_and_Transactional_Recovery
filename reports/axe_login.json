@@ -1,0 +1,19 @@
+{
+  "violations": [
+    {
+      "id": "color-contrast",
+      "impact": "serious",
+      "nodes": 1
+    },
+    {
+      "id": "landmark-one-main",
+      "impact": "moderate",
+      "nodes": 1
+    },
+    {
+      "id": "region",
+      "impact": "moderate",
+      "nodes": 3
+    }
+  ]
+}

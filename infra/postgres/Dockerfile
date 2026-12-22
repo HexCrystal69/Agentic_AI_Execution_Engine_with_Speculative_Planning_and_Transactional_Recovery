@@ -5,6 +5,7 @@
 FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 AS base
 
 RUN set -eux; \
+    apk upgrade --no-cache; \
     rm -f /usr/local/bin/gosu /usr/local/bin/su-exec; \
     apk add --no-cache su-exec; \
     test -x /sbin/su-exec; \

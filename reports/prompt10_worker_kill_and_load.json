@@ -1,0 +1,39 @@
+{
+  "worker_kill_recovery": {
+    "execution_id": "42b1e316-5493-4b6a-9daf-2ca42f07955c",
+    "attempt_id": "6dcbf731-6f31-46f9-a49b-b36e0f73d64c",
+    "dead_fence": 1,
+    "recovery_result": {
+      "status": "committed",
+      "attempt_id": "6dcbf731-6f31-46f9-a49b-b36e0f73d64c",
+      "fencing_token": 2
+    },
+    "duplicate_result": {
+      "status": "skipped_duplicate_or_leased",
+      "attempt_id": "6dcbf731-6f31-46f9-a49b-b36e0f73d64c"
+    },
+    "stale_write_blocked": true,
+    "recovery_ms": 223.42,
+    "passed": true
+  },
+  "workload_load": {
+    "base_url": "http://frontend:8080",
+    "requests": 20,
+    "concurrency": 5,
+    "wall_seconds": 2.89,
+    "throughput_exec_per_s": 6.92,
+    "errors": 0,
+    "exec_create_ms": {
+      "mean": 328.84,
+      "p50": 295.89,
+      "p95": 552.69
+    },
+    "sse_stream_ms": {
+      "mean": 25.01,
+      "p50": 17.2,
+      "p95": 57.27
+    },
+    "passed": true
+  },
+  "passed": true
+}

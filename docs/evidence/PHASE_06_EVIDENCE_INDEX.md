@@ -17,7 +17,15 @@
 | Container SBOMs | `docs/sbom/{api,postgres-hardened,redis-hardened,frontend}.spdx.json` | SPDX package manifests across hardened Alpine/Chainguard/scratch images |
 | Prompt 9 Early-Commit ON/OFF Bench | `benchmarks/raw/prompt9_early_commit_{trials,summary}.jsonl` | `630` real-PG trials (`competing_alt_slow`: **`+120.63 ± 18.35 ms`**, `favors_adaptive: true`; disaggregated costs!) |
 | Deep Backup-Restore Check | `reports/prompt9_deep_restore.json` | Quiescent restore: `13/13` table row counts match, `0` FK orphans, `state_kv` match |
-| Frontend Coverage (v8 JSON) | `reports/frontend-coverage/coverage-summary.json` | **`16/16` PASS**: **`92.11%` stmts/lines, `85.11%` branches** (`sse.ts` `96.72%`/`95.23%`, `DagViewer` `100%`, `Layout` `100%`) |
+| Frontend Coverage (v8 JSON) | `reports/frontend-coverage/coverage-summary.json` | **`16/16` PASS** (`vitest@5.1.2`): **`81.52%` stmts, `76.17%` br, `84.10%` lines** (`0` npm vulns) |
+| `npm audit` Before/After | `reports/npm_audit_{before,after}.json` | `9` vulns (`5M/2H/2C`) → **`0 vulnerabilities`** |
+| Playwright E2E + Axe WCAG | `reports/playwright_results.json`, `reports/axe_{login,overview}.json` | **`2/2` PASS (`2.80s`)**; **`0` critical** axe violations (`color-contrast`/`landmark`/`region` serious/mod logged) |
+| Real App Screenshots | `reports/screenshots/01..06*.png` | 6 real PNGs: login desktop/mobile, overview, workflows/DagEditor, benchmarks, executions |
+| Trivy `v0.77` Container Scans | `reports/trivy_{api_patched,postgres_patched,frontend,redis}.json` | **`0` vulnerabilities on ALL 4 distinct images** post `apk upgrade --no-cache` |
+| Worker-Kill & Load Test | `reports/prompt10_worker_kill_and_load.json` | Takeover **`223.42 ms`**, stale fence blocked; `20` exec+SSE+cancel load **`6.92 exec/s`**, `0` errors |
+| Live Ollama `qwen3:8b` 5-Policy Bench | `benchmarks/raw/prompt10_live_ollama_5policy_{trials,summary}.jsonl` | **`50/50` trials (`100%` valid & correctness-equivalent)**; shared plan `1,088.85 ± 26.82 ms` |
+| Sanitized Evidence Archive | `reports/phase6_evidence_bundle.zip` *(gitignored)* | `43` files, `734,940` bytes, SHA-256 `5bcb2eb9293c21c9be20da07b6339da739bccda022d131bc6968bf73514beaf2` |
+| Prompt 10 Spec | `docs/development/Prompt_10_Phase_6_Integration.md` | Persisted Prompt 10 12-priority specification |
 | Prompt 9 Spec | `docs/development/Prompt_09_Phase_6_Runtime_Verification.md` | Persisted Prompt 9 requirements |
 | Prompt 8 Spec | `docs/development/Prompt_08_Phase_6_Closure.md` | Persisted continuation & verification requirements |
 

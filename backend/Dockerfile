@@ -26,8 +26,9 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PATH="/opt/venv/bin:$PATH"
 
-# Remove base image pip and create dedicated unprivileged user.
-RUN /usr/local/bin/python -m pip uninstall -y setuptools wheel pip \
+# Patch OS packages (CVE-2026-124747/119586), remove base pip, and create unprivileged user.
+RUN apk upgrade --no-cache \
+    && /usr/local/bin/python -m pip uninstall -y setuptools wheel pip \
     && addgroup -S -g 10001 appgroup \
     && adduser -S -u 10001 -G appgroup -h /nonexistent -s /sbin/nologin appuser
 

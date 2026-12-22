@@ -22,6 +22,35 @@
 
 ---
 
+## 1A. Prompt 9 Safe `FIRST_COMPLETED` Early-Commit ON/OFF Benchmark (`n=30` Pairs × 3 Workloads × 7 Configs = 630 Real PostgreSQL Trials)
+
+- **Command:** `SOURCE_REV=6b39fbd python benchmarks/prompt9_early_commit_bench.py` (Prompt 8 raw `450` trials preserved completely untouched).
+- **Raw Output:** `benchmarks/raw/prompt9_early_commit_trials.jsonl` (`630` rows) & `prompt9_early_commit_summary.jsonl` (`27` rows).
+- **Category:** **MEASURED FIXED-PLAN SCHEDULER + REAL POSTGRESQL DURABLE COMMIT** (`early_commit=False` `ranked_best` vs `early_commit=True` `first_eligible`; disaggregated `speculation_waste_cost` vs `failed_work_cost`!).
+
+| Workload | Config | Pairs | Valid% | Mean Commit (ms) | Median (ms) | p95 (ms) | 95% CI (± ms) | Spec Waste | Failed Work Cost |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| `competing_alt_slow` (160/60 ms) | `sequential` | 30 | 100% | 312.15 | 307.80 | 406.93 | ±17.16 | 0.0 | 3.0 |
+| `competing_alt_slow` (160/60 ms) | `parallel` (primary) | 30 | 100% | 308.57 | 307.73 | 373.50 | ±16.92 | 0.0 | 3.0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_fixed_ranked` | 30 | 100% | 291.35 | 268.83 | 402.42 | ±28.30 | 6.0 | 0.0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_fixed_early` | 30 | 100% | **186.06** | **170.57** | **261.34** | **±13.00** | 6.0 | 0.0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_confidence_early` | 30 | 100% | 198.04 | 179.19 | 365.12 | ±22.46 | 6.0 | 0.0 |
+| `competing_alt_slow` (160/60 ms) | `speculative_adaptive_ranked` | 30 | 100% | 287.59 | 278.65 | 329.23 | ±12.58 | 6.0 | 0.0 |
+| `competing_alt_slow` (160/60 ms) | **`speculative_adaptive_early`** | 30 | 100% | **187.94** | **175.05** | **263.68** | **±14.19** | 6.0 | 0.0 |
+| `skip_short_task` (15/15 ms) | `parallel` | 30 | 100% | 129.30 | 119.64 | 190.37 | ±12.32 | 0.0 | 0.0 |
+| `skip_short_task` (15/15 ms) | `speculative_fixed_early` | 30 | 100% | 138.67 | 119.74 | 185.88 | ±25.11 | 6.0 | 0.0 |
+| `skip_short_task` (15/15 ms) | **`speculative_adaptive_ranked`** | 30 | 100% | **117.37** | **108.67** | **160.20** | **±7.14** | **0.0** | 0.0 |
+| `skip_short_task` (15/15 ms) | `speculative_adaptive_early` | 30 | 100% | 122.90 | 108.85 | 185.95 | ±17.70 | **0.0** | 0.0 |
+| `tight_budget_low_conf` | ALL 7 configs | 30 | 100% | 290–306 | 261–279 | 405–511 | ±26–36 | **0.0** | **1.6** |
+
+**Key Paired Differences (`parallel - adaptive`, `n=30/30` pairs, `0` timeouts):**
+- **`competing_alt_slow` (`first_eligible` early commit ON):** **`+120.63 ± 18.35 ms`** (`median +116.15 ms`, `p95 +190.25 ms`, **`favors_adaptive: true`** — **1.64× faster mean / 1.76× faster median!** Cleanup drain overhead = `0.05 ms`).
+- **`competing_alt_slow` (`ranked_best` early commit OFF):** **`+20.98 ± 15.76 ms`** (`median +14.41 ms`, **`favors_adaptive: true`**). Turning early commit ON saved **`~100 ms` (`287.59 → 187.94 ms`)** directly via safe `FIRST_COMPLETED` commitment!
+- **`skip_short_task`:** `speculative_adaptive` automatically skipped speculation (**`0.0` speculation waste** vs `6.0` for fixed/confidence); `parallel - adaptive_ranked = +11.93 ± 10.14 ms` (`favors_adaptive: true`), `parallel - adaptive_early = +6.40 ± 12.56 ms` (neutral).
+- **`tight_budget_low_conf`:** All speculative policies fell back cleanly to `parallel` (**`0.0` speculation waste**, `1.6` ordinary failed work cost — confirming Prompt 8's `1.4` units were ordinary fallback failures, NOT speculation waste!).
+
+---
+
 ## 1B. Prompt 8 Matched, Paired, Counterbalanced 5-Policy REAL PostgreSQL Benchmark (`n=30` Pairs × 3 Workloads = 450 Trials)
 
 - **Command:** `python benchmarks/prompt8_matched_5policy_bench.py` (real isolated PostgreSQL `Workflow`/`Task`/`Attempt`/`Lease`/`SpeculationBranch`/`OCC`/`Outbox` rows per trial; `3` warm-ups excluded; cyclic policy counterbalancing; resumable JSONL).

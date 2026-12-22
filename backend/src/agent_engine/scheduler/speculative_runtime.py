@@ -94,7 +94,19 @@ class SpeculativeExecutionRuntime:
 
     async def _drain_tasks(
         self,
-        pending: set[asyncio.Task[tuple[SpeculativeBranchSpec, bool, float, float, dict[str, Any], BranchSnapshot, str | None]]],
+        pending: set[
+            asyncio.Task[
+                tuple[
+                    SpeculativeBranchSpec,
+                    bool,
+                    float,
+                    float,
+                    dict[str, Any],
+                    BranchSnapshot,
+                    str | None,
+                ]
+            ]
+        ],
         task_to_branch: dict[asyncio.Task[Any], str],
         errors_out: list[tuple[str, str]],
     ) -> int:
@@ -365,9 +377,7 @@ class SpeculativeExecutionRuntime:
             else:
                 # Opt-in safe FIRST_COMPLETED loop: commit first eligible valid winner atomically,
                 # then cancel and drain remaining local tasks.
-                deadline = (
-                    (time.monotonic() + eff_deadline) if eff_deadline is not None else None
-                )
+                deadline = (time.monotonic() + eff_deadline) if eff_deadline is not None else None
                 task_to_branch: dict[asyncio.Task[Any], str] = {}
                 pending: set[
                     asyncio.Task[
@@ -484,9 +494,13 @@ class SpeculativeExecutionRuntime:
                         # Recoverable commit rejection (e.g. occ_conflict): continue with siblings.
                         rejected_candidates.append((spec.branch_id, res.reason or "rejected"))
 
-                    if committed or was_cancelled or (
-                        commit_result is not None
-                        and commit_result.reason == "spec_group_already_won"
+                    if (
+                        committed
+                        or was_cancelled
+                        or (
+                            commit_result is not None
+                            and commit_result.reason == "spec_group_already_won"
+                        )
                     ):
                         break
                     if cancel_event is not None and cancel_event.is_set() and pending:

@@ -236,7 +236,9 @@ async def _run_spec(
         )
     )
     if not (d1.allowed and d2.allowed):
-        fb = await _run_non_spec(factory, tid, exec_id, task_id, wl, primary_ok, "fallback_parallel")
+        fb = await _run_non_spec(
+            factory, tid, exec_id, task_id, wl, primary_ok, "fallback_parallel"
+        )
         fb["early_commit"] = early_commit
         return fb
 
@@ -262,9 +264,7 @@ async def _run_spec(
             SpeculativeBranchSpec(
                 "primary", wl.primary_conf, wl.primary_cost, SideEffectClass.READ_ONLY, _primary
             ),
-            SpeculativeBranchSpec(
-                "alt", wl.alt_conf, wl.alt_cost, SideEffectClass.READ_ONLY, _alt
-            ),
+            SpeculativeBranchSpec("alt", wl.alt_conf, wl.alt_cost, SideEffectClass.READ_ONLY, _alt),
         ],
         validator=lambda o: (bool(o.get("valid")), float(o.get("score", 0.0))),
         remaining_budget=wl.budget,
@@ -385,7 +385,9 @@ async def main() -> None:
                         "workload": wl.name,
                         "label": label,
                         "n": len(sub),
-                        "valid_rate": round(sum(1 for r in sub if r["correct"]) / max(1, len(sub)), 4),
+                        "valid_rate": round(
+                            sum(1 for r in sub if r["correct"]) / max(1, len(sub)), 4
+                        ),
                         "time_to_commit": _stats(ttc),
                         "total_settle": _stats(tot),
                         "mean_speculation_waste": round(statistics.fmean(sw), 3),

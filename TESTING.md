@@ -38,6 +38,22 @@ python -m pytest -v
 
 ## 4. Verified Test, Quality & Security Results
 
+### Prompt 9 — Live Verification Complete: Greenlet Coverage (`91.86%`), `118/118` Backend, `16/16` Frontend (`92.11%`), `630`-Trial Early-Commit Benchmark & Deep Restore (2026-12-22)
+- **Backend (`agent-engine-dev:local`, Python `3.12.16`, `concurrency = ["greenlet", "thread"]`):**
+  - **`118 passed, 0 failed, 2 upstream warnings in 45.34s`**
+  - **Statements:** `4,356 / 4,650` (**`93.68%`**, `missing=294`, `excluded=257`)
+  - **Branches:** `711 / 866` (**`82.10%`**, `partial=137`, `missing=155`)
+  - **Combined:** `5,067 / 5,516` (**`91.86%`**)
+  - Critical highlights: `api/v1/approvals.py` `100%`, `auth/service.py` `100%`, `commit/compensation_registry.py` `100%`, `commit/occ.py` `100%`, `planner/planner.py` `100%`, `security/ssrf.py` `95.83%` br (`100%` stmts), `api/v1/executions.py` **`96.47%` stmts / `88.89%` br** *(jumped from `2.94%` after greenlet fix!)*, `api/v1/dashboard.py` **`99.00%` stmts / `83.33%` br**.
+- **QA Gates:** `ruff format --check` (`109 files already formatted`), `ruff check` (`All checks passed!`), strict `mypy backend/src` (`72 source files`), `bandit` (`0` findings), `semgrep` on `speculative_runtime.py`/`coordinator.py`/`executions.py` (`0` findings).
+- **Real PG Fault Drills (`prompt8_fault_drills.py`):** **`7/7` PASS** · **All 7 Demos (`prompt8_verify_all_7_demos.py`):** **`7/7` PASS**.
+- **Deep Backup-Restore (`prompt9_deep_restore_check.py`, quiescent):** **`passed: true`** (`13/13` table row counts matched verbatim, `0` FK orphans across all 4 checks, `sample_state_kv_match: true`).
+- **Live Ollama `qwen3:8b` (`scripts/live_ollama_e2e.py`, warm GPU):** `available=true`, `plan_ms=1136.4`, `tokens=377`, `revisions=1`, **`status="committed"`** (cold VRAM load verified `60.0s` `LLMTimeoutError` cleanly!).
+- **Celery Worker Ping:** `celery@6d8e948b8ccd: OK pong` (`1 node online`).
+- **Matched Early-Commit ON/OFF PG Benchmark (`630` trials):** `competing_alt_slow` `parallel - speculative_adaptive_early` = **`+120.63 ± 18.35 ms`** (`favors_adaptive: true`, **1.64× faster mean / 1.76× faster median!**).
+- **Frontend Vitest + v8 Coverage (`reports/frontend-coverage/coverage-summary.json`):** **`16/16` PASS**, **`92.11%` stmts/lines**, **`85.11%` branches**, build `9.48s`.
+- **Still NOT RUN:** Playwright E2E, axe/WCAG, Trivy, OWASP ZAP DAST, live Celery kill-mid-speculation, remote GitHub Actions CI.
+
 ### Prompt 9 — Frontend Coverage (`92.11%`), Safe `FIRST_COMPLETED` Refactor & Greenlet Diagnosis (2026-12-22)
 - **Frontend Vitest + v8 Coverage (`reports/frontend-coverage/coverage-summary.json`):**
   - **`16 passed, 0 failed`** (`4` test files: `App.test.tsx`, `phase6.test.tsx`, `prompt9.test.tsx`, `prompt9_pages.test.tsx`)

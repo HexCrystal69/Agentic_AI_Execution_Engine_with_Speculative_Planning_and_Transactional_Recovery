@@ -1,0 +1,42 @@
+{
+  "counts_match": true,
+  "fk_ok": true,
+  "sample_state_kv_match": true,
+  "src_counts": {
+    "tenants": 498,
+    "users": 666,
+    "workflows": 511,
+    "workflow_versions": 533,
+    "workflow_executions": 1628,
+    "task_executions": 2128,
+    "task_attempts": 2483,
+    "execution_events": 4047,
+    "state_kv": 1258,
+    "speculation_branches": 883,
+    "compensation_records": 90,
+    "outbox_events": 2098,
+    "audit_records": 1420
+  },
+  "dst_counts": {
+    "tenants": 498,
+    "users": 666,
+    "workflows": 511,
+    "workflow_versions": 533,
+    "workflow_executions": 1628,
+    "task_executions": 2128,
+    "task_attempts": 2483,
+    "execution_events": 4047,
+    "state_kv": 1258,
+    "speculation_branches": 883,
+    "compensation_records": 90,
+    "outbox_events": 2098,
+    "audit_records": 1420
+  },
+  "orphans": {
+    "task_executions_orphan": 0,
+    "task_attempts_orphan": 0,
+    "spec_branches_orphan": 0,
+    "state_kv_orphan": 0
+  },
+  "passed": true
+}

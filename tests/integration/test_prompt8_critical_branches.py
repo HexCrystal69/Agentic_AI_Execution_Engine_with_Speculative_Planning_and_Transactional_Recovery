@@ -324,11 +324,25 @@ async def test_executions_approvals_dashboard_and_compensation_branches() -> Non
                 )
             ).status_code == 404
 
-            # Direct SagaCompensationEngine handler failure + already compensated idempotency.
+            # Direct SagaCompensationEngine handler failure on a fresh non-cancelled execution.
             async with factory() as session:
+                ex_row2 = WorkflowExecution(
+                    id=str(uuid.uuid4()),
+                    tenant_id=info["ta"],
+                    workflow_id=wf_id,
+                    workflow_version_id=wv_id,
+                    mode="parallel",
+                    status=ExecutionState.RUNNING.value,
+                    cancel_requested=False,
+                    correlation_id=f"cf-{uuid.uuid4().hex[:8]}",
+                    idempotency_key=f"ik-cf-ex-{uuid.uuid4().hex[:8]}",
+                    created_by=info["adm_a_id"],
+                )
+                session.add(ex_row2)
+                await session.flush()
                 t2 = TaskExecution(
                     tenant_id=info["ta"],
-                    execution_id=ex_id,
+                    execution_id=ex_row2.id,
                     node_id="comp_fail_n",
                     state=ExecutionState.READY.value,
                 )
@@ -337,11 +351,11 @@ async def test_executions_approvals_dashboard_and_compensation_branches() -> Non
                 att_repo = SqlTaskAttemptRepository(session)
                 a2 = await att_repo.create_attempt(
                     tenant_id=info["ta"],
-                    execution_id=ex_id,
+                    execution_id=ex_row2.id,
                     task_execution_id=t2.id,
                     node_id="comp_fail_n",
                     attempt_no=1,
-                    idempotency_key=f"ik-cf-{ex_id}",
+                    idempotency_key=f"ik-cf-{ex_row2.id}",
                 )
                 f2 = await att_repo.acquire_lease(
                     tenant_id=info["ta"], attempt_id=a2.id, worker_id="wcf", lease_seconds=30
@@ -351,7 +365,7 @@ async def test_executions_approvals_dashboard_and_compensation_branches() -> Non
                 assert f2 is not None
                 await CommitCoordinator(session).commit_attempt(
                     tenant_id=info["ta"],
-                    execution_id=ex_id,
+                    execution_id=ex_row2.id,
                     attempt_id=a2.id,
                     fencing_token=f2,
                     expected_read_versions={},
@@ -366,7 +380,7 @@ async def test_executions_approvals_dashboard_and_compensation_branches() -> Non
                 comp_eng = SagaCompensationEngine(session)
                 s_fail = await comp_eng.compensate_execution(
                     tenant_id=info["ta"],
-                    execution_id=ex_id,
+                    execution_id=ex_row2.id,
                     handlers={"sim.fail_once": _boom},
                     reason="test_fail",
                     actor_id=info["adm_a_id"],

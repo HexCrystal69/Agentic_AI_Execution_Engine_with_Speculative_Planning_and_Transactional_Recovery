@@ -21,20 +21,20 @@ from agent_engine.state.database import build_async_engine
 
 REPORT_PATH = Path("reports/prompt9_deep_restore.json")
 
-TABLES = (
-    "tenants",
-    "users",
-    "workflows",
-    "workflow_versions",
-    "workflow_executions",
-    "task_executions",
-    "task_attempts",
-    "execution_events",
-    "state_kv",
-    "speculation_branches",
-    "compensation_records",
-    "outbox_events",
-    "audit_logs",
+TABLE_COUNT_QUERIES: tuple[tuple[str, str], ...] = (
+    ("tenants", "SELECT count(*) FROM tenants"),
+    ("users", "SELECT count(*) FROM users"),
+    ("workflows", "SELECT count(*) FROM workflows"),
+    ("workflow_versions", "SELECT count(*) FROM workflow_versions"),
+    ("workflow_executions", "SELECT count(*) FROM workflow_executions"),
+    ("task_executions", "SELECT count(*) FROM task_executions"),
+    ("task_attempts", "SELECT count(*) FROM task_attempts"),
+    ("execution_events", "SELECT count(*) FROM execution_events"),
+    ("state_kv", "SELECT count(*) FROM state_kv"),
+    ("speculation_branches", "SELECT count(*) FROM speculation_branches"),
+    ("compensation_records", "SELECT count(*) FROM compensation_records"),
+    ("outbox_events", "SELECT count(*) FROM outbox_events"),
+    ("audit_records", "SELECT count(*) FROM audit_records"),
 )
 
 FK_CHECKS = (
@@ -77,9 +77,9 @@ async def main() -> None:
         dst_counts: dict[str, int] = {}
         orphans: dict[str, int] = {}
         async with src_eng.connect() as sc, dst_eng.connect() as dc:
-            for tbl in TABLES:
-                src_counts[tbl] = int((await sc.execute(text(f"SELECT count(*) FROM {tbl}"))).scalar_one())  # noqa: S608
-                dst_counts[tbl] = int((await dc.execute(text(f"SELECT count(*) FROM {tbl}"))).scalar_one())  # noqa: S608
+            for tbl, q_count in TABLE_COUNT_QUERIES:
+                src_counts[tbl] = int((await sc.execute(text(q_count))).scalar_one())
+                dst_counts[tbl] = int((await dc.execute(text(q_count))).scalar_one())
             for name, q in FK_CHECKS:
                 orphans[name] = int((await dc.execute(text(q))).scalar_one())
             src_kv = (

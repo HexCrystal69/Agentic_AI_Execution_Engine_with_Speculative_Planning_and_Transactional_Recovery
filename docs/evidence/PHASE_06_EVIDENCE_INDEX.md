@@ -15,6 +15,8 @@
 | Fair Matched 5-Policy Bench | `benchmarks/raw/prompt8_matched_5policy_trials.jsonl` & `prompt8_matched_5policy_summary.jsonl` | `450` real PostgreSQL trials (`30` pairs × `3` workloads × `5` policies), counterbalanced, paired `parallel - adaptive` CI |
 | Modeled Scheduling/Ablation | `benchmarks/raw/phase4_fair_policies.jsonl` & `phase4_ablations.jsonl` | Measured scheduling overhead (`n=30`) + **modeled** E2E latency (explicitly NOT live runtime E2E) |
 | Container SBOMs | `docs/sbom/{api,postgres-hardened,redis-hardened,frontend}.spdx.json` | SPDX package manifests across hardened Alpine/Chainguard/scratch images |
+| Prompt 9 Early-Commit ON/OFF Bench | `benchmarks/raw/prompt9_early_commit_{trials,summary}.jsonl` | `630` real-PG trials (`competing_alt_slow`: **`+120.63 ± 18.35 ms`**, `favors_adaptive: true`; disaggregated costs!) |
+| Deep Backup-Restore Check | `reports/prompt9_deep_restore.json` | Quiescent restore: `13/13` table row counts match, `0` FK orphans, `state_kv` match |
 | Frontend Coverage (v8 JSON) | `reports/frontend-coverage/coverage-summary.json` | **`16/16` PASS**: **`92.11%` stmts/lines, `85.11%` branches** (`sse.ts` `96.72%`/`95.23%`, `DagViewer` `100%`, `Layout` `100%`) |
 | Prompt 9 Spec | `docs/development/Prompt_09_Phase_6_Runtime_Verification.md` | Persisted Prompt 9 requirements |
 | Prompt 8 Spec | `docs/development/Prompt_08_Phase_6_Closure.md` | Persisted continuation & verification requirements |

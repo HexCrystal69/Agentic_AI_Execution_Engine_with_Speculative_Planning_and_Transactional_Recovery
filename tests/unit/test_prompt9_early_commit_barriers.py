@@ -382,7 +382,9 @@ async def test_deadline_and_parent_cancellation_drain_cleanly(
         branches=[SpeculativeBranchSpec("hang", 0.5, 4.0, SideEffectClass.READ_ONLY, _hang)],
         validator=lambda o: (bool(o.get("ok")), float(o.get("score", 0.0))),
     )
-    assert res_to.committed is False and res_to.timed_out is True and res_to.cancelled_local_tasks == 1
+    assert (
+        res_to.committed is False and res_to.timed_out is True and res_to.cancelled_local_tasks == 1
+    )
 
     cancel_ev = asyncio.Event()
     cancel_ev.set()

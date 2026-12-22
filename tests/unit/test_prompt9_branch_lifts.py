@@ -186,14 +186,17 @@ async def test_compensation_registry_idempotency_rbac_and_uncertain() -> None:
     assert len(get_metadata_snapshot(reg)) == 3
 
     handlers = reg.build_authorized_handlers(actor_role="operator")
-    rec = _DummyCompRec()
-    # Run twice to exercise idempotency branches for all 3 handlers.
-    assert await handlers["sim.ledger.refund"](rec) == "ok"  # type: ignore[arg-type]
-    assert await handlers["sim.ledger.refund"](rec) == "ok"  # type: ignore[arg-type]
-    assert await handlers["sim.inventory.release"](rec) == "ok"  # type: ignore[arg-type]
-    assert await handlers["sim.inventory.release"](rec) == "ok"  # type: ignore[arg-type]
-    assert await handlers["sim.shipment.cancel_stage"](rec) == "ok"  # type: ignore[arg-type]
-    assert await handlers["sim.shipment.cancel_stage"](rec) == "ok"  # type: ignore[arg-type]
+    # Run twice each with distinct per-handler idempotency keys.
+    rec_l = _DummyCompRec(idempotency_key="ik-ledger")
+    rec_i = _DummyCompRec(idempotency_key="ik-inv")
+    rec_s = _DummyCompRec(idempotency_key="ik-ship")
+    assert await handlers["sim.ledger.refund"](rec_l) == "ok"  # type: ignore[arg-type]
+    assert await handlers["sim.ledger.refund"](rec_l) == "ok"  # type: ignore[arg-type]
+    assert await handlers["sim.inventory.release"](rec_i) == "ok"  # type: ignore[arg-type]
+    assert await handlers["sim.inventory.release"](rec_i) == "ok"  # type: ignore[arg-type]
+    assert await handlers["sim.shipment.cancel_stage"](rec_s) == "ok"  # type: ignore[arg-type]
+    assert await handlers["sim.shipment.cancel_stage"](rec_s) == "ok"  # type: ignore[arg-type]
+    rec = rec_s
     assert sim.ledger_balance["e1"] == 200.0
     assert sim.reserved_inventory["e1"] == 1
     assert "e1" not in sim.staged_shipments
@@ -230,11 +233,15 @@ def test_ssrf_edge_branches() -> None:
     with pytest.raises(PolicyViolationError, match="empty"):
         validate_outbound_url("", allowed_hosts=frozenset({"example.com"}))
     with pytest.raises(PolicyViolationError, match="credentials"):
-        validate_outbound_url("https://user:pass@example.com/", allowed_hosts=frozenset({"example.com"}))
+        validate_outbound_url(
+            "https://user:pass@example.com/", allowed_hosts=frozenset({"example.com"})
+        )
     with pytest.raises(PolicyViolationError, match="hostname"):
         validate_outbound_url("https:///path", allowed_hosts=frozenset({"example.com"}))
     with pytest.raises(PolicyViolationError, match="metadata"):
-        validate_outbound_url("https://169.254.169.254/latest", allowed_hosts=frozenset({"169.254.169.254"}))
+        validate_outbound_url(
+            "https://169.254.169.254/latest", allowed_hosts=frozenset({"169.254.169.254"})
+        )
     with pytest.raises(PolicyViolationError, match="port"):
         validate_outbound_url("https://example.com:8443/", allowed_hosts=frozenset({"example.com"}))
 

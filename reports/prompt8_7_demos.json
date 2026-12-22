@@ -2,7 +2,7 @@
   "demos": [
     {
       "demo": "demo1_data_quality",
-      "execution_id": "75fc7ace-a51c-457b-b1b1-236650252555",
+      "execution_id": "637caef4-c46d-4e70-ab85-a9d60904cec9",
       "status": "committed",
       "execution_path": "direct_runtime_pg_gateway",
       "expected_invariant": "parallel read-only analysis + merge committed",
@@ -10,7 +10,7 @@
     },
     {
       "demo": "demo2_research_replan",
-      "execution_id": "95d48c7f-f190-456f-9eec-54c164224056",
+      "execution_id": "ee4e8ed5-592c-41e3-8389-a7a7d8067a86",
       "status": "committed",
       "replanned": true,
       "execution_path": "direct_runtime_pg_gateway_simulated_outage",
@@ -19,7 +19,7 @@
     },
     {
       "demo": "demo3_approval_gated_transform",
-      "execution_id": "5a78bbb0-487d-4a6d-97b9-f1828af5b04f",
+      "execution_id": "bb48b1ba-1f03-4751-bd02-185728772839",
       "tampered_blocked": true,
       "output_rows": 2,
       "replay_blocked": true,
@@ -29,7 +29,7 @@
     },
     {
       "demo": "phase4_demo1_speculative_research",
-      "execution_id": "22058ef1-f217-4039-a33c-74c2886c8db7",
+      "execution_id": "25774c5f-b6ba-45ea-a1fa-fd4ea8317e5d",
       "winner": "focused",
       "committed": true,
       "cancelled_siblings": 1,
@@ -40,7 +40,7 @@
     },
     {
       "demo": "phase4_demo2_conflict_safe_transform",
-      "execution_id": "11c0989d-c74e-42c1-acde-6936cdaa70f3",
+      "execution_id": "0f1d52c0-6cfe-41de-b34c-88c18a668adc",
       "tx_a_committed": true,
       "tx_b_committed": false,
       "tx_b_reason": "occ_conflict",
@@ -53,7 +53,7 @@
     },
     {
       "demo": "phase4_demo3_crash_recovery",
-      "execution_id": "eb6a65fa-9d5e-4cfd-a5fe-3e2d67f4f83b",
+      "execution_id": "7d21304c-2e8a-4a52-98c5-ff3b4f7807f6",
       "stale_worker_blocked": true,
       "corrupted_skipped": 1,
       "preserved_nodes": [
@@ -69,7 +69,7 @@
     },
     {
       "demo": "phase4_demo4_saga_compensation",
-      "execution_id": "280fea0c-87de-4499-85a9-b38d0b444f57",
+      "execution_id": "a121d611-708f-42d2-909b-0aafea5e192f",
       "compensated": [
         "stage",
         "reserve",

@@ -198,11 +198,7 @@ async def start_execution(
     dag = WorkflowDagSpec.model_validate(wv.dag_json)
     cid = correlation_id_ctx.get() or "unknown"
     # Map explicit 5-policy names to canonical DB mode while preserving policy metadata.
-    db_mode = (
-        "speculative"
-        if payload.mode.startswith("speculative_")
-        else payload.mode
-    )
+    db_mode = "speculative" if payload.mode.startswith("speculative_") else payload.mode
     root_input = dict(payload.root_input)
     if payload.mode.startswith("speculative_"):
         root_input.setdefault("execution_policy", payload.mode)

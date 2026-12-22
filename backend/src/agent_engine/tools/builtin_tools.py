@@ -64,6 +64,14 @@ async def _inspect_dataset(args: dict[str, Any]) -> dict[str, Any]:
     null_counts = {
         k: sum(1 for r in rows if r.get(k) is None or r.get(k) == "") for k in sorted(all_keys)
     }
+    missing_by_column = {
+        k: [
+            str(r.get("id", idx))
+            for idx, r in enumerate(rows)
+            if r.get(k) is None or r.get(k) == ""
+        ]
+        for k in sorted(all_keys)
+    }
     type_sets = {
         k: sorted({type(r.get(k)).__name__ for r in rows if r.get(k) is not None})
         for k in sorted(all_keys)
@@ -74,6 +82,7 @@ async def _inspect_dataset(args: dict[str, Any]) -> dict[str, Any]:
         "row_count": len(rows),
         "columns": sorted(all_keys),
         "null_counts": null_counts,
+        "missing_by_column": missing_by_column,
         "inconsistent_columns": inconsistent_columns,
     }
 

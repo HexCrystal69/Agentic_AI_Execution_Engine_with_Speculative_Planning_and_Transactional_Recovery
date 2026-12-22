@@ -1,0 +1,59 @@
+{
+  "source_revision": "23569a5+p11",
+  "target_trials_per_cell": 30,
+  "total_rows": 300,
+  "paired_differences": {
+    "short_control": {
+      "pairs": 30,
+      "parallel_minus_adaptive_exec": {
+        "mean_ms": 3.09,
+        "median_ms": 0.12,
+        "p95_ms": 22.55,
+        "ci95_half_ms": 11.19
+      },
+      "parallel_minus_adaptive_e2e": {
+        "mean_ms": 7.73,
+        "median_ms": 9.04,
+        "p95_ms": 120.31,
+        "ci95_half_ms": 18.29
+      }
+    },
+    "competing_alt_strategies": {
+      "pairs": 30,
+      "parallel_minus_adaptive_exec": {
+        "mean_ms": 74.88,
+        "median_ms": 78.33,
+        "p95_ms": 148.21,
+        "ci95_half_ms": 22.73
+      },
+      "parallel_minus_adaptive_e2e": {
+        "mean_ms": 86.05,
+        "median_ms": 85.44,
+        "p95_ms": 215.48,
+        "ci95_half_ms": 29.51
+      }
+    }
+  },
+  "workloads": {
+    "short_control": {
+      "primary_ms": 15.0,
+      "alt_ms": 15.0,
+      "primary_fail_prob": 0.0,
+      "expected_saving_ms": 5.0,
+      "primary_conf": 0.85,
+      "alt_conf": 0.7,
+      "branch_cost": 6.0,
+      "remaining_budget": 40.0
+    },
+    "competing_alt_strategies": {
+      "primary_ms": 160.0,
+      "alt_ms": 60.0,
+      "primary_fail_prob": 0.5,
+      "expected_saving_ms": 500.0,
+      "primary_conf": 0.7,
+      "alt_conf": 0.75,
+      "branch_cost": 6.0,
+      "remaining_budget": 40.0
+    }
+  }
+}

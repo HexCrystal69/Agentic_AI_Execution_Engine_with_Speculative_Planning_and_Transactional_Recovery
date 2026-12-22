@@ -1,39 +1,31 @@
 # Continuation State
 
 **Last Updated:** 2026-12-22  
-**Base Commit:** `e077f13` (Prompt 10 changes ready for local commit on `main`)  
-**Current Phase:** **Prompt 10 Phase 6 Integration & Verification Complete — Ready for Review (Release Gate Notes Tracked Honestly)**
+**Base Commit:** `23569a5` (Prompt 11 changes ready for local commit on `main`)  
+**Current Phase:** **Prompt 11 Complete — Live Single-Trace E2E, `0` Axe Violations, `40/40` Soak, `300/300` Live Ollama Benchmark**
 
-## Verified Prompt 10 Results (Docker `29.10.2`, Python `3.12.16`, Ollama `qwen3:8b`, RTX 5070 Ti)
-1. **`npm audit` Remediation:** Upgraded `vitest@5.1.2`, `@vitest/coverage-v8@5.1.2`, `jsdom@31.3.0` (`reports/npm_audit_before.json` → `reports/npm_audit_after.json`): **`9` vulns (`5M/2H/2C`) → `0 vulnerabilities`**. Verified post-Playwright/axe install (`0 vulnerabilities`).
-2. **Frontend Vitest v5 (`reports/frontend-coverage/coverage-summary.json`):** **`16/16` PASS**, `tsc --noEmit` `0`, `vite build` `3.94s`. Stricter Vitest v5 v8 coverage: **`81.52%` stmts, `76.17%` branches, `84.10%` lines, `78.62%` functions** (vs Vitest 3's `92.11%`/`85.11%`).
-3. **Playwright E2E + Axe WCAG + Screenshots (`reports/playwright_results.json`, `reports/axe_*.json`, `reports/screenshots/`):** **`2/2` PASS in `2.80s`** (Chromium `v1260` on live 5-service stack `http://127.0.0.1:8080`). `6` real PNG screenshots captured. Axe: **`0` critical violations** on login & overview (`color-contrast`, `landmark-one-main`, `region`, `label-content-name-mismatch` serious/moderate items recorded honestly).
-4. **Independent Trivy `v0.77` + Post-Rebuild Docker Scout:**
-   - Added `apk upgrade --no-cache` to `backend/Dockerfile` & `infra/postgres/Dockerfile` after Trivy caught Alpine `sqlite-libs`/`busybox*` HIGH CVEs missed by Scout.
-   - Re-scan (`reports/trivy_{api_patched,postgres_patched,frontend,redis}.json`): **`0` vulnerabilities on ALL 4 distinct images**.
-   - Docker Scout post-rebuild (`task-1724`): `api:latest` (`7df42a30e5f0`) **`0C/0H/0M/0L`** (127 pkgs, Health B 78%); `agent-engine-postgres:16-hardened` (`16b4d2d8d344`) **`0C/0H/0M/0L`** (63 pkgs, Health B 72%; entrypoint drops root via `su-exec postgres`).
-5. **OWASP ZAP Baseline (`ghcr.io/zaproxy/zaproxy:stable`, passive unauthenticated):**
-   - `http://api:8000/openapi.json` (`59` URLs): **`FAIL-NEW: 0 | PASS: 65 | WARN-NEW: 3`**.
-   - `http://frontend:8080` (`9` URLs, hardened `Permissions-Policy`, `CORP: same-origin`, `base-uri 'self'; form-action 'self'`): **`FAIL-NEW: 0 | PASS: 64 | WARN-NEW: 4`**.
-6. **Live Worker-Kill Recovery & Workload Load Test (`reports/prompt10_worker_kill_and_load.json`, `passed: true`):**
-   - Worker-kill mid-speculation: `dead_fence=1` → takeover `fencing_token=2` committed in **`223.42 ms`** → duplicate skipped → `stale_write_blocked: true`.
-   - Load test (`20` executions + SSE + cancels, concurrency `5` via `http://frontend:8080`): **`errors=0`**, `wall=2.89s`, **`6.92 exec/s`**, `exec_create_ms p50=295.89 / p95=552.69 ms`, `sse_stream_ms p50=17.20 / p95=57.27 ms`.
-7. **Live Ollama `qwen3:8b` 5-Policy Benchmark & Correctness Equivalence (`benchmarks/raw/prompt10_live_ollama_5policy_{trials,summary}.jsonl`):**
-   - **`50/50` trials (`100%` valid & correctness-equivalent across ALL 5 policies)**; shared warm planning `1,088.85 ± 26.82 ms` (`keep_alive: "10m"`).
-   - Preserves Prompt 9 early-commit speedup (`+120.63 ± 18.35 ms`, `favors_adaptive: true` on `competing_alt_slow`).
-8. **QA Checks (Prompt 10 scripts):** `ruff format --check`, `ruff check`, `mypy`, `bandit` ALL exit `0` with `0` findings.
-9. **Sanitized Evidence Archive:** `reports/phase6_evidence_bundle.zip` (gitignored; SHA-256 recorded in `docs/evidence/PHASE_06_EVIDENCE_INDEX.md`).
+## Verified Prompt 11 Results
+1. **Single-Trace Live Browser Acceptance (`frontend/e2e/live-workflow.spec.ts` → `reports/prompt11_browser_correlation.json`):**
+   - Pre-fix diagnostic preserved (JWT redacted): `reports/prompt11_diagnostic_before_fix.json` (`HTTP 503 LLM provider is disabled`).
+   - Post-fix: **`3/3` Playwright PASS (`25.2s`)**, `task_always_eager: false`.
+   - Fixture B (`A=10, B=null, C=0, D=25`): `qwen3:8b` plan → immutable `WorkflowVersion` → Redis Celery dispatch → isolated worker `557666ff5aab` → `ZeroTrustToolGateway` (`data.inspect_schema`, `allow`) → PG commit → SSE (`6` unique seqs) → UI `["B"]` → browser reload verified.
+   - Fixture D (`A=10, B=0, C=0, D=null`): distinct execution & task ID → UI `["D"]` → reload verified.
+   - Cross-tenant SSE isolation: HTTP **`404`**.
+2. **Axe-core WCAG:** `reports/axe_login.json` **`[]`**, `reports/axe_overview.json` **`[]`** (`0` violations across all severities; fixed all 15 serious + 4 moderate!).
+3. **Sustained Soak (`reports/prompt11_soak_results.json`):** `40/40` created & completed (`concurrency=6`, `wall=5.34s`), `7.49 req/s` / `7.49 complete/s`, `errors=0`, `post_load_readiness_ok=true`.
+4. **Live 300-Trial Ollama `qwen3:8b` Benchmark (`benchmarks/raw/prompt11_live_300_*.json*`):** `300/300` rows, `100%` completion & correctness across all 5 policies.
+   - `competing_alt_strategies` (`parallel - speculative_adaptive`, `n=30` pairs): **`+74.88 ± 22.73 ms` exec**, **`+86.05 ± 29.51 ms` full E2E**.
+   - `short_control`: `speculative_adaptive` auto-skipped (**`0.0` waste** vs `6.0` fixed/confidence).
+5. **Coverage:**
+   - Backend (`reports/coverage.json`): **`118/118` PASS (`33.10s`)**, **`91.60%` stmts**, **`78.29%` br**, **`89.46%` combined** (fixed `retry_task` `attempt_unique_no` collision).
+   - Frontend Vitest v5 (`reports/frontend-coverage/coverage-summary.json`): **`20/20` PASS**, **`85.11%` stmts**, **`87.43%` lines**, **`78.48%` branches**.
+6. **Recovery, Re-Scan & QA:** Worker-kill drill **`200.21 ms`**, `stale_write_blocked=true`. Trivy re-scan: `api` & `frontend` **`0` vulnerabilities**. `npm audit` **`0` vulnerabilities**. `ruff format`/`ruff check`/`mypy`/`bandit` clean.
+7. **External Sanitized Archive:** `e:\phase6_prompt11_evidence.zip` (Prompt 10's `reports/phase6_evidence_bundle.zip` preserved).
 
-## Retained Prompt 9 Baseline (Unchanged)
-- Backend suite (`reports/coverage.json`): **`118/118` PASS**, **`93.68%` stmts (`4,356/4,650`)**, **`82.10%` branches (`711/866`)**, **`91.86%` combined (`5,067/5,516`)**.
-- `7/7` PG fault drills PASS · `7/7` demos PASS (direct-runtime PG) · Deep quiescent restore PASS (`13/13` tables, `0` FK orphans).
-
-## Remaining Open Items (Honest Release-Gate Status)
-- **Active authenticated OWASP ZAP DAST** (passive baseline completed; active authenticated scan not yet run).
-- **Single-trace browser → Ollama → Celery → PostgreSQL E2E correlation** (UI pages tested via Playwright; live Ollama + runtime verified via `scripts/live_ollama_e2e.py` & `prompt10_live_ollama_5policy_bench.py`; Celery worker verified via ping & worker-kill drill).
-- **Remaining coverage gaps:** `19` backend critical modules below `95%` branch target (`82.10%` overall branch); Vitest v5 stricter v8 counter at `81.52%` stmts / `76.17%` br.
-- **Non-critical axe findings:** `color-contrast` (serious), `landmark-one-main`/`region` (moderate), `label-content-name-mismatch` (serious) — `0` critical violations.
-- **Remote GitHub Actions CI & `/metrics` non-local restriction:** Deferred / pending review.
+## Remaining Open Items (Honest Status)
+- **Active authenticated OWASP ZAP DAST** (passive baseline `FAIL-NEW: 0` completed).
+- **Backend branch coverage (`78.29%`, `19` critical < `95%` br)** & **Vitest v5 branch (`78.48%` vs `85%`)** — notably newly wired `workers/tasks.py` (`50.29%` stmts / `29.63%` br) needs direct unit tests for gateway/downstream/cancel/error paths.
+- **Remote GitHub Actions CI & `/metrics` auth restriction** (deferred pending review).
 
 ## Next Executable Task
-Await user review of Prompt 10 results before Phase 7 finalization. If approved to proceed: fix the axe contrast/landmark findings, add a single browser-triggered Ollama+Celery correlation Playwright spec, lift remaining critical backend branch gaps (`commit/coordinator.py`, `scheduler/runtime.py`, `scheduler/speculative_runtime.py`), and run active authenticated ZAP scan.
+Await user review of Prompt 11 evidence before Phase 7 publication/release. Optional targeted polish: add unit tests for `workers/tasks.py` gateway/downstream/error paths and `DagEditor.tsx` uncovered branches, and run active authenticated ZAP DAST.

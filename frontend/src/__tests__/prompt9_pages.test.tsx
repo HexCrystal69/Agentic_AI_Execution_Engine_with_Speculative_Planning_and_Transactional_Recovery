@@ -94,7 +94,7 @@ describe("App shell, Layout RBAC & theme toggle", () => {
     expect(screen.getByText("Settings")).toBeInTheDocument();
     expect(await screen.findByText(/abc123def456/i)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole("button", { name: /Toggle color theme/i }));
+    fireEvent.click(screen.getByRole("button", { name: /Light theme/i }));
     fireEvent.click(screen.getByRole("button", { name: /Sign out/i }));
     expect(await screen.findByText(/Sign in to Control Plane/i)).toBeInTheDocument();
   });

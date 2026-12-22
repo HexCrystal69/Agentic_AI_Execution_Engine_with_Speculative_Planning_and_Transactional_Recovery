@@ -1,0 +1,114 @@
+{
+  "timestamp": "2026-12-22T18:21:42.406Z",
+  "source_revision": "23569a5+p11",
+  "task_always_eager": false,
+  "runs": [
+    {
+      "fixture_key": "missing_b",
+      "expected_missing_ids": [
+        "B"
+      ],
+      "browser_and_planner": {
+        "fixture_id": "fx-missing_b-1797963679029",
+        "request_id": "c7faeb8d-c628-4588-9e9a-57f16fca19b8",
+        "provider": "ollama",
+        "model": "qwen3:8b",
+        "plan_revision": 1,
+        "dag_hash": "06eb956cabedca9600f333d1baa46ee9a74b2528331ad104039b074b8fead7d1",
+        "workflow_id": "48bf9999-86eb-4f6b-958e-4f7faf3afc87",
+        "workflow_version_id": "fb616727-9fde-4a31-a74d-8c91a8ab7695",
+        "workflow_version_number": 1
+      },
+      "dispatch": {
+        "execution_id": "fc129fc8-cc35-4f34-b6c6-ebcb76787cd9",
+        "workflow_version_id": "fb616727-9fde-4a31-a74d-8c91a8ab7695",
+        "node_id": "step_1",
+        "attempt_id": "1706f7a6-bffe-48f8-8880-564ebe427f58",
+        "celery_task_id": "24dc079f-7d1f-4c85-95bb-b5094014ac83"
+      },
+      "worker_and_tool": {
+        "received_celery_task_id": "24dc079f-7d1f-4c85-95bb-b5094014ac83",
+        "worker_id": "557666ff5aab:celery@557666ff5aab",
+        "fencing_token": 1,
+        "tool_name": "data.inspect_schema",
+        "tool_version": "1.0.0",
+        "gateway_decision": "allow",
+        "args_sha256": "9cf0030366c6d686111afee080d2efe98d71e3a02dc8e2d1d7e4b8d30ae45a6f"
+      },
+      "persistence": {
+        "execution_id": "fc129fc8-cc35-4f34-b6c6-ebcb76787cd9",
+        "committed_task_node": "step_1",
+        "verified_row_count": 4,
+        "verified_null_count_amount": 1,
+        "verified_missing_ids_amount": [
+          "B"
+        ]
+      },
+      "client": {
+        "execution_id": "fc129fc8-cc35-4f34-b6c6-ebcb76787cd9",
+        "rendered_unique_event_seqs": 6,
+        "sse_terminal_committed_seen": true,
+        "reload_verified_same_task_id": true,
+        "reload_verified_same_output": true
+      },
+      "screenshots": [
+        "reports/screenshots/p11_01_generated_plan.png",
+        "reports/screenshots/p11_02_final_result_missing_b.png"
+      ]
+    },
+    {
+      "fixture_key": "missing_d",
+      "expected_missing_ids": [
+        "D"
+      ],
+      "browser_and_planner": {
+        "fixture_id": "fx-missing_d-1797963691692",
+        "request_id": "92f6d1e9-a0b0-4f51-9e7b-300476524738",
+        "provider": "ollama",
+        "model": "qwen3:8b",
+        "plan_revision": 1,
+        "dag_hash": "723bdb4906b7c1402b43826feeeccf220b0ddaaf46d48ac6d7798aa3d07f582b",
+        "workflow_id": "22cf41db-0397-4ae6-9bff-96ed6b5d861e",
+        "workflow_version_id": "7c4522b4-55a6-4395-a7f3-47ea78066fb2",
+        "workflow_version_number": 1
+      },
+      "dispatch": {
+        "execution_id": "fce94763-1373-4b6f-8989-cf04cb4ef1c5",
+        "workflow_version_id": "7c4522b4-55a6-4395-a7f3-47ea78066fb2",
+        "node_id": "step_1",
+        "attempt_id": "65e1ad9a-eac4-4b67-9674-838409fb728d",
+        "celery_task_id": "1d1dc471-8e53-4875-a618-a96fa8130380"
+      },
+      "worker_and_tool": {
+        "received_celery_task_id": "1d1dc471-8e53-4875-a618-a96fa8130380",
+        "worker_id": "557666ff5aab:celery@557666ff5aab",
+        "fencing_token": 1,
+        "tool_name": "data.inspect_schema",
+        "tool_version": "1.0.0",
+        "gateway_decision": "allow",
+        "args_sha256": "315ba53befdefa084c7eec7cbe20bc695e2e4cae5b9d4787ff9ec17b7bb8e3f4"
+      },
+      "persistence": {
+        "execution_id": "fce94763-1373-4b6f-8989-cf04cb4ef1c5",
+        "committed_task_node": "step_1",
+        "verified_row_count": 4,
+        "verified_null_count_amount": 1,
+        "verified_missing_ids_amount": [
+          "D"
+        ]
+      },
+      "client": {
+        "execution_id": "fce94763-1373-4b6f-8989-cf04cb4ef1c5",
+        "rendered_unique_event_seqs": 6,
+        "sse_terminal_committed_seen": true,
+        "reload_verified_same_task_id": true,
+        "reload_verified_same_output": true
+      },
+      "screenshots": [
+        "reports/screenshots/p11_03_final_result_missing_d.png"
+      ]
+    }
+  ],
+  "cross_tenant_sse_stream_status": 404,
+  "passed": true
+}

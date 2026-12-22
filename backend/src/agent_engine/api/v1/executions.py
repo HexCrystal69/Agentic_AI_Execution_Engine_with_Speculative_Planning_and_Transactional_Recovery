@@ -6,7 +6,7 @@ from typing import Any, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import Field
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_engine.auth.dependencies import get_db_session, require_permission
@@ -32,9 +32,12 @@ from agent_engine.state.repositories import (
     SqlExecutionRepository,
     SqlIdempotencyRepository,
     SqlOutboxRepository,
+    SqlTaskAttemptRepository,
     SqlWorkflowRepository,
     canonical_json_hash,
 )
+from agent_engine.workers.celery_app import celery_app
+from agent_engine.workers.tasks import execute_attempt_task
 
 router = APIRouter(prefix="/api/v1/executions", tags=["executions"])
 
@@ -225,12 +228,41 @@ async def start_execution(
             payload={"mode": payload.mode, "workflow_version_id": wv.id},
         )
     )
-    await SqlOutboxRepository(session).enqueue(
+    outbox_evt = await SqlOutboxRepository(session).enqueue(
         tenant_id=principal.tenant_id,
         aggregate_id=execution.id,
         topic="execution.requested",
         payload={"execution_id": execution.id, "mode": payload.mode},
     )
+    should_dispatch = (
+        bool(settings.redis_url)
+        and settings.app_env != "test"
+        and not bool(celery_app.conf.task_always_eager)
+    )
+    pending_dispatches: list[dict[str, str]] = []
+    if should_dispatch:
+        root_node_ids = sorted(n.node_id for n in dag.nodes if not n.dependencies)
+        tasks_rows = await exec_repo.list_tasks(
+            tenant_id=principal.tenant_id, execution_id=execution.id
+        )
+        by_node = {t.node_id: t for t in tasks_rows}
+        attempt_repo = SqlTaskAttemptRepository(session)
+        for node_id in root_node_ids:
+            task_row = by_node.get(node_id)
+            if task_row is None:
+                continue
+            task_row.state = ExecutionState.READY.value
+            task_row.attempt_count += 1
+            att = await attempt_repo.create_attempt(
+                tenant_id=principal.tenant_id,
+                execution_id=execution.id,
+                task_execution_id=task_row.id,
+                node_id=node_id,
+                attempt_no=task_row.attempt_count,
+                idempotency_key=f"exec:{execution.id}:{node_id}:a{task_row.attempt_count}",
+            )
+            pending_dispatches.append({"node_id": node_id, "attempt_id": att.id})
+
     await SqlAuditRepository(session).record(
         tenant_id=principal.tenant_id,
         actor_id=principal.user_id,
@@ -248,8 +280,9 @@ async def start_execution(
         "mode": execution.mode,
         "status": execution.status,
         "idempotent_replay": False,
+        "dispatched_tasks": [],
     }
-    await idem_repo.save(
+    idem_rec = await idem_repo.save(
         tenant_id=principal.tenant_id,
         scope="execution.start",
         key=idempotency_key,
@@ -258,6 +291,66 @@ async def start_execution(
         response_body=response_body,
     )
     await session.commit()
+
+    dispatched_tasks: list[dict[str, str]] = []
+    if pending_dispatches:
+        ev_repo = SqlExecutionEventRepository(session)
+        for item in pending_dispatches:
+            try:
+                async_res = execute_attempt_task.delay(
+                    principal.tenant_id,
+                    execution.id,
+                    item["attempt_id"],
+                    item["node_id"],
+                    settings.default_lease_seconds,
+                )
+                task_id = str(getattr(async_res, "id", "") or "")
+                dispatched_tasks.append(
+                    {
+                        "node_id": item["node_id"],
+                        "attempt_id": item["attempt_id"],
+                        "celery_task_id": task_id,
+                    }
+                )
+                await ev_repo.append(
+                    ExecutionEventSchema(
+                        event_type="execution.dispatched",
+                        execution_id=execution.id,
+                        tenant_id=principal.tenant_id,
+                        node_id=item["node_id"],
+                        attempt_id=item["attempt_id"],
+                        from_state=ExecutionState.PENDING,
+                        to_state=ExecutionState.READY,
+                        correlation_id=cid,
+                        timestamp=utc_now(),
+                        payload={
+                            "celery_task_id": task_id,
+                            "attempt_id": item["attempt_id"],
+                            "workflow_version_id": wv.id,
+                            "task_always_eager": False,
+                        },
+                    )
+                )
+            except Exception as exc:
+                await ev_repo.append(
+                    ExecutionEventSchema(
+                        event_type="execution.dispatch_failed",
+                        execution_id=execution.id,
+                        tenant_id=principal.tenant_id,
+                        node_id=item["node_id"],
+                        attempt_id=item["attempt_id"],
+                        to_state=ExecutionState.READY,
+                        correlation_id=cid,
+                        timestamp=utc_now(),
+                        payload={"error_type": type(exc).__name__},
+                    )
+                )
+        if dispatched_tasks:
+            outbox_evt.status = "published"
+            outbox_evt.published_at = utc_now()
+        response_body["dispatched_tasks"] = dispatched_tasks
+        idem_rec.response_body = dict(response_body)
+        await session.commit()
     return response_body
 
 
@@ -428,9 +521,11 @@ async def cancel_execution(
 async def retry_task(
     execution_id: str,
     node_id: str,
+    request: Request,
     principal: AuthenticatedPrincipal = Depends(require_permission(PermissionCode.EXECUTION_RETRY)),
     session: AsyncSession = Depends(get_db_session),
 ) -> dict[str, object]:
+    settings: Settings = request.app.state.settings
     stmt = (
         select(TaskExecution)
         .where(
@@ -446,21 +541,42 @@ async def retry_task(
     if task.state != ExecutionState.FAILED.value:
         raise HTTPException(status_code=409, detail="Only failed tasks may be retried.")
 
+    max_existing_no = int(
+        (
+            await session.execute(
+                select(func.coalesce(func.max(TaskAttempt.attempt_no), 0)).where(
+                    TaskAttempt.tenant_id == principal.tenant_id,
+                    TaskAttempt.task_execution_id == task.id,
+                )
+            )
+        ).scalar_one()
+    )
+    next_attempt_no = max(task.attempt_count, max_existing_no) + 1
     task.state = ExecutionState.READY.value
     task.dead_lettered = False
     task.next_retry_at = utc_now()
+    task.attempt_count = next_attempt_no
     task.version += 1
+    new_attempt = await SqlTaskAttemptRepository(session).create_attempt(
+        tenant_id=principal.tenant_id,
+        execution_id=execution_id,
+        task_execution_id=task.id,
+        node_id=node_id,
+        attempt_no=next_attempt_no,
+        idempotency_key=f"exec:{execution_id}:{node_id}:a{next_attempt_no}",
+    )
     await SqlExecutionEventRepository(session).append(
         ExecutionEventSchema(
             event_type="task.manual_retry",
             execution_id=execution_id,
             tenant_id=principal.tenant_id,
             node_id=node_id,
+            attempt_id=new_attempt.id,
             from_state=ExecutionState.FAILED,
             to_state=ExecutionState.READY,
             correlation_id=correlation_id_ctx.get(),
             timestamp=utc_now(),
-            payload={"retried_by": principal.user_id},
+            payload={"retried_by": principal.user_id, "attempt_no": task.attempt_count},
         )
     )
     await SqlAuditRepository(session).record(
@@ -474,7 +590,30 @@ async def retry_task(
         correlation_id=correlation_id_ctx.get(),
     )
     await session.commit()
-    return {"execution_id": execution_id, "node_id": node_id, "state": task.state}
+    celery_task_id: str | None = None
+    if (
+        bool(settings.redis_url)
+        and settings.app_env != "test"
+        and not bool(celery_app.conf.task_always_eager)
+    ):
+        try:
+            async_res = execute_attempt_task.delay(
+                principal.tenant_id,
+                execution_id,
+                new_attempt.id,
+                node_id,
+                settings.default_lease_seconds,
+            )
+            celery_task_id = str(getattr(async_res, "id", "") or "") or None
+        except Exception:
+            celery_task_id = None
+    return {
+        "execution_id": execution_id,
+        "node_id": node_id,
+        "state": task.state,
+        "attempt_id": new_attempt.id,
+        "celery_task_id": celery_task_id,
+    }
 
 
 @router.get("/{execution_id}/branches")

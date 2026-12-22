@@ -1,0 +1,38 @@
+{
+  "timestamp": "2026-12-22T17:17:58.227Z",
+  "stage_reached": "signed_in",
+  "first_broken_link": "POST /api/v1/workflows/plan returned HTTP 503: {\"detail\":\"LLM provider is disabled; configure LLM_PROVIDER=ollama to enable planning.\"}",
+  "http_events": [
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:8080/api/v1/auth/login",
+      "status": 200,
+      "body_snippet": "{\"access_token\":\"<REDACTED_EPHEMERAL_TEST_JWT>\"}"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/api/v1/auth/me",
+      "status": 200,
+      "body_snippet": "{\"user_id\":\"1e194363-0305-46a7-a484-14e2a11c3278\",\"tenant_id\":\"806cc63c-956a-475c-bb1f-c596e4514db6\",\"role\":\"admin\",\"permissions\":[\"approval:decide\",\"approval:read\",\"audit:read\",\"execution:cancel\",\"execution:read\",\"execution:recover\",\"execution:retry\",\"execution:start\",\"tenant:admin\",\"workflow:read\",\"workflow:write\"]}"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/health/ready",
+      "status": 200,
+      "body_snippet": "{\"status\":\"ok\",\"phase\":\"4-5\",\"app_env\":\"dev\",\"version\":\"0.1.0\",\"schema_version\":\"1.0.0\",\"dependencies\":{\"llm_provider\":\"disabled\",\"postgres\":\"ok\",\"redis\":\"ok\",\"ollama\":\"disabled\"}}"
+    },
+    {
+      "method": "GET",
+      "url": "http://127.0.0.1:8080/api/v1/overview",
+      "status": 200,
+      "body_snippet": "{\"executions\":{\"active\":0,\"completed\":0,\"failed\":0,\"cancelled\":0,\"by_status\":{}},\"tasks\":{\"queued\":0,\"running\":0,\"speculative\":0,\"uncertain\":0,\"by_state\":{}},\"speculation\":{\"active_branches\":0,\"committed_branches\":0,\"cancelled_branches\":0,\"conflicts\":0},\"pending_approvals\":0,\"workers_online\":32,\"llm_provider\":\"disabled\",\"ollama_default_model\":\"qwen3:8b\",\"recent_executions\":[]}"
+    },
+    {
+      "method": "POST",
+      "url": "http://127.0.0.1:8080/api/v1/workflows/plan",
+      "status": 503,
+      "body_snippet": "{\"detail\":\"LLM provider is disabled; configure LLM_PROVIDER=ollama to enable planning.\"}"
+    }
+  ],
+  "plan_status": 503
+}

@@ -22,6 +22,35 @@
 
 ---
 
+## 0. Prompt 11 Full Live Ollama `qwen3:8b` 5-Policy x 2-Workload x 30-Trial Experiment (`300/300` Trials)
+
+- **Command:** `P11_TRIALS=30 SOURCE_REV=23569a5+p11 python benchmarks/prompt11_live_300_bench.py` (resumable ledger; real local `qwen3:8b` inference on RTX 5070 Ti for **every full objective-to-result trial**; `1` warm-up excluded; unmodified production thresholds; cyclic counterbalancing).
+- **Raw Output:** `benchmarks/raw/prompt11_live_300_trials.jsonl` (`300` rows), `prompt11_live_300_summary.jsonl` (`10` cells), `prompt11_live_300_meta.json`.
+- **Category:** **MEASURED LIVE `qwen3:8b` PLANNING + REAL POSTGRESQL EXECUTION** (all 5 policies invoke distinct implementations with explicit `requested_policy`, `effective_policy`, `fallback_reason`, `actually_speculated`, stage timings, and cancelled-branch cost).
+
+| Workload | Policy | Trials | Complete% | Correct% | Spec% | Wasted Cost | Plan Mean (ms) | Exec Mean (ms) | Commit Mean (ms) | Cleanup (ms) | E2E Mean (ms) | E2E Med (ms) |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| `short_control` | `sequential` | 30 | 100% | 100% | 0% | 0.0 | 691.29 | 73.43 | 58.23 | 0.00 | 818.27 | 812.56 |
+| `short_control` | `parallel` | 30 | 100% | 100% | 0% | 0.0 | 693.19 | 72.93 | 57.74 | 0.00 | 820.32 | 808.59 |
+| `short_control` | `speculative_fixed` | 30 | 100% | 100% | 100% | 6.0 | 699.29 | 127.27 | 127.28 | 0.00 | 887.14 | 881.46 |
+| `short_control` | `speculative_confidence` | 30 | 100% | 100% | 100% | 6.0 | 689.92 | 136.71 | 136.72 | 0.00 | 880.09 | 876.53 |
+| `short_control` | **`speculative_adaptive`** | 30 | 100% | 100% | **0%** | **0.0** | 691.89 | **69.85** | **54.65** | 0.00 | **812.58** | **804.19** |
+| `competing_alt_strategies` | `sequential` | 30 | 100% | 100% | 0% | 3.2 | 718.53 | 252.04 | 59.56 | 0.00 | 1019.05 | 1025.74 |
+| `competing_alt_strategies` | `parallel` | 30 | 100% | 100% | 0% | 3.2 | 717.46 | 252.23 | 59.64 | 0.00 | 1025.76 | 1016.51 |
+| `competing_alt_strategies` | `speculative_fixed` | 30 | 100% | 100% | 100% | 6.0 | 720.04 | 173.85 | 173.86 | 0.05 | 946.19 | 925.84 |
+| `competing_alt_strategies` | `speculative_confidence` | 30 | 100% | 100% | 100% | 6.0 | 715.36 | 176.40 | 176.41 | 0.05 | 938.73 | 938.59 |
+| `competing_alt_strategies` | **`speculative_adaptive`** | 30 | 100% | 100% | **100%** | 6.0 | 710.42 | **177.34** | 177.35 | 0.05 | **939.71** | **928.67** |
+
+**Paired Differences (`parallel - speculative_adaptive`, `n=30` pairs each):**
+- **`competing_alt_strategies` (exec):** **`+74.88 ± 22.73 ms`** (`median +78.33 ms`, `p95 +148.21 ms`, strictly positive CI95).
+- **`competing_alt_strategies` (full E2E incl. live `qwen3:8b`!):** **`+86.05 ± 29.51 ms`** (`median +85.44 ms`, `p95 +215.48 ms`, strictly positive CI95).
+- **`short_control` (exec / E2E):** `+3.09 ± 11.19 ms` / `+7.73 ± 18.29 ms` (statistically neutral vs `parallel`, while **auto-skipping speculation with `0.0` wasted cost** vs `6.0` for `speculative_fixed`/`speculative_confidence`!).
+- **Honest Interpretation:** On `competing_alt_strategies`, all three speculative policies win latency equally (~`939–946 ms` vs `1,026 ms` `parallel`). What distinguishes `speculative_adaptive` is **both** winning latency on competing slow alternatives **and** eliminating wasted speculation cost on short tasks.
+
+*(Note on Prompt 10 `prompt10_live_ollama_5policy_bench.py`: the 50 old rows are preserved separately as an instant-stub overhead pilot — `speculative_adaptive` actually speculated with 2x DB branch writes vs 1x non-speculative write on an instant tool, explaining `202.60 ms` vs `56.34 ms`.)*
+
+---
+
 ## 1.0 Prompt 10 Live Ollama `qwen3:8b` 5-Policy Benchmark & Correctness Equivalence (`50/50` Trials)
 
 - **Command:** `python benchmarks/prompt10_live_ollama_5policy_bench.py` (warmed `qwen3:8b` with `keep_alive: "10m"` over RTX 5070 Ti; `1` warm-up excluded; `10` live-generated plans × `5` counterbalanced execution policies = **`50` trials**).

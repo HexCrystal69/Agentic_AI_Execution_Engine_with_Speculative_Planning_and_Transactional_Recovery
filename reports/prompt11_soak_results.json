@@ -1,0 +1,25 @@
+{
+  "base_url": "http://frontend:8080",
+  "requests": 40,
+  "concurrency": 6,
+  "wall_seconds": 5.34,
+  "created": 40,
+  "completed": 40,
+  "cancelled": 0,
+  "failed": 0,
+  "errors": 0,
+  "request_throughput_per_s": 7.49,
+  "completion_throughput_per_s": 7.49,
+  "exec_create_ms": {
+    "mean": 221.19,
+    "p50": 183.08,
+    "p95": 417.88
+  },
+  "time_to_terminal_sse_ms": {
+    "mean": 514.32,
+    "p50": 536.68,
+    "p95": 892.03
+  },
+  "post_load_readiness_ok": true,
+  "passed": true
+}

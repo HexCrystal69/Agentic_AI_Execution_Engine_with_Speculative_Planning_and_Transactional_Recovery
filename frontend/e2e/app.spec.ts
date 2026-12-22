@@ -3,7 +3,12 @@ import AxeBuilder from "@axe-core/playwright";
 import fs from "node:fs";
 import path from "node:path";
 
-const SHOT_DIR = path.resolve("../reports/screenshots");
+import { fileURLToPath } from "node:url";
+
+const SPEC_DIR = path.dirname(fileURLToPath(import.meta.url));
+const SHOT_DIR = path.resolve(SPEC_DIR, "../../reports/screenshots");
+const AXE_LOGIN_PATH = path.resolve(SPEC_DIR, "../../reports/axe_login.json");
+const AXE_OVERVIEW_PATH = path.resolve(SPEC_DIR, "../../reports/axe_overview.json");
 fs.mkdirSync(SHOT_DIR, { recursive: true });
 
 const TEST_EMAIL = process.env.E2E_EMAIL || "";
@@ -20,7 +25,7 @@ test.describe("Agentic AI Execution Engine — Live 5-Service Browser E2E", () =
 
     const axe = await new AxeBuilder({ page }).analyze();
     fs.writeFileSync(
-      path.resolve("../reports/axe_login.json"),
+      AXE_LOGIN_PATH,
       JSON.stringify({ violations: axe.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })) }, null, 2)
     );
     expect(axe.violations.filter((v) => v.impact === "critical")).toHaveLength(0);
@@ -49,7 +54,7 @@ test.describe("Agentic AI Execution Engine — Live 5-Service Browser E2E", () =
 
     const axeOv = await new AxeBuilder({ page }).analyze();
     fs.writeFileSync(
-      path.resolve("../reports/axe_overview.json"),
+      AXE_OVERVIEW_PATH,
       JSON.stringify({ violations: axeOv.violations.map((v) => ({ id: v.id, impact: v.impact, nodes: v.nodes.length })) }, null, 2)
     );
     expect(axeOv.violations.filter((v) => v.impact === "critical")).toHaveLength(0);

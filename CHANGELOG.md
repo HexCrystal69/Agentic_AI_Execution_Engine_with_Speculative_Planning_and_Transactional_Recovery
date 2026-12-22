@@ -3,6 +3,22 @@
 All notable changes to this project will be documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and Semantic Versioning.
 
+## [0.7.0] - 2026-12-22 — Prompt 11 Single-Trace Browser-to-Worker Acceptance, 0 Axe Violations, 40/40 Soak & Live 300-Trial Bench
+
+### Fixed & Wired (Minimal Production Integration)
+- Wired `api` service in `docker-compose.yml` to local host Ollama (`LLM_PROVIDER=ollama`, `host.docker.internal:host-gateway`) while keeping `worker` strictly isolated on `internal: true`.
+- Enhanced `data.inspect_schema` (`builtin_tools.py`) to return `missing_by_column` (treating `0` as present).
+- Replaced stub worker body in `workers/tasks.py` with full lease-fenced `ZeroTrustToolGateway` execution, `ToolExecutionRecord` + `AuditRecord` persistence, checkpointing, downstream DAG dispatch, cancel handling, and terminal `execution.committed` events.
+- Wired `POST /api/v1/executions` (`api/v1/executions.py`) to commit DB rows first and dispatch root attempts across the Redis Celery broker (`task_always_eager=False`), returning `dispatched_tasks` (`node_id`, `attempt_id`, `celery_task_id`); fixed `retry_task` `attempt_unique_no` collision using `func.max(TaskAttempt.attempt_no)`.
+- Wired `PlannerPage` (fixture selector, save plan as immutable `WorkflowVersion`, start exact saved version with `root_input`) and `ExecutionsPage` (`?selected=` reload persistence, task output JSON, 1.5s SSE polling).
+- Fixed ALL 15 serious + 4 moderate axe violations (`LoginPage` `<main>` landmark, matching theme toggle `aria-label`, dark-mode WCAG AA contrast across `Layout.tsx` & `Pages.tsx`).
+
+### Verified
+- Single-trace Playwright acceptance (`live-workflow.spec.ts`): **`3/3` PASS (`25.2s`)** — Fixture B → reload → changed Fixture D → cross-tenant SSE `404`; `reports/axe_{login,overview}.json` **`0` violations**.
+- Sustained workflow+Celery+SSE soak (`prompt11_soak_test.py`): **`40/40` completed**, `7.49 req/s` / `7.49 complete/s`, `0` errors.
+- Live 300-trial Ollama `qwen3:8b` benchmark (`prompt11_live_300_bench.py`): **`300/300` rows, `100%` completion & correctness**, **`+86.05 ± 29.51 ms` E2E speedup** on `competing_alt_strategies`, **`0.0` waste** on `short_control`.
+- Fresh backend suite: **`118/118` PASS (`91.60%` stmts / `78.29%` br / `89.46%` combined)**; Vitest v5: **`20/20` PASS (`85.11%` stmts / `87.43%` lines / `78.48%` br)**; Trivy re-scan `0` vulns on rebuilt `api` & `frontend`; `npm audit` `0` vulns.
+
 ## [0.6.3] - 2026-12-22 — Prompt 10 Zero-Vuln Remediation, Playwright E2E, Trivy/ZAP, Worker-Kill, Load & Live 5-Policy Ollama Bench
 
 ### Fixed / Hardened

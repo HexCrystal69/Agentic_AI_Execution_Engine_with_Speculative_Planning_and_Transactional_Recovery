@@ -150,5 +150,10 @@ Only items below are currently implemented in code and tested locally:
 - **OWASP ZAP Baseline (`ghcr.io/zaproxy/zaproxy:stable`, passive unauthenticated baseline only):**
   - `http://api:8000/openapi.json` (`59` URLs): **`FAIL-NEW: 0 | PASS: 65 | WARN-NEW: 3`** (`Non-Storable Content`, `Auth Request Identified`, `CORP`).
   - `http://frontend:8080` (`9` URLs): initial `FAIL-NEW: 0 | PASS: 63 | WARN-NEW: 5`; after adding `Permissions-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `base-uri 'self'; form-action 'self'` to `frontend/nginx.conf`, re-scan improved to **`FAIL-NEW: 0 | PASS: 64 | WARN-NEW: 4`**.
+- **Prompt 11 Image Mapping & Re-Scan (2026-12-22):**
+  - Rebuilt `api` (`80bce7b67a61`), `worker` (`03ef0da16402`, identical Dockerfile/deps), and `frontend` (`0bf9e7765337`). `postgres` (`16b4d2d8d344`) and `redis` (`ff30ce5c6092`) unchanged.
+  - Trivy re-scan: `reports/trivy_api_p11.json` (**`0` vulnerabilities**), `reports/trivy_frontend_p11.json` (**`0` vulnerabilities**). `npm audit` post-P11 (`reports/npm_audit_prompt11.json`): **`0` vulnerabilities**.
+  - Passive ZAP warnings disposition (7 total across API `3` + frontend `4`): non-blocking informational/hardening notices (`Non-Storable Content`, `Auth Request Identified`, `Cross-Origin-Resource-Policy`, CSP directives); no `FAIL-NEW` findings. Active authenticated DAST remains open.
+  - Diagnostic report `reports/prompt11_diagnostic_before_fix.json` had its ephemeral test JWT redacted prior to commit/archival.
 - **Public `/metrics` Finding (Prompt 8 Audit):** `/metrics` is currently unauthenticated for local Prometheus scraping (`127.0.0.1:8080/metrics`). Restrict to internal monitoring network or bearer auth before any internet-facing deployment.
 - **Remaining open security/QA items:** Active authenticated OWASP ZAP DAST, non-critical axe contrast/landmark polish (`0` critical), remote GitHub Actions CI, and lifting remaining `19` backend critical modules toward `95%` branch coverage (and Vitest v5's stricter v8 branch counter from `76.17%` toward `85%`).

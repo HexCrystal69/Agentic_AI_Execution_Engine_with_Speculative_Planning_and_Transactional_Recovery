@@ -1,14 +1,3 @@
 {
-  "violations": [
-    {
-      "id": "color-contrast",
-      "impact": "serious",
-      "nodes": 13
-    },
-    {
-      "id": "label-content-name-mismatch",
-      "impact": "serious",
-      "nodes": 1
-    }
-  ]
+  "violations": []
 }

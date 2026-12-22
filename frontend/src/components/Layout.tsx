@@ -54,7 +54,7 @@ export function Layout({ children }: { children: ReactNode }) {
           <div className="font-mono text-xs font-semibold tracking-wider text-sky-600 dark:text-sky-400">
             AGENT ENGINE
           </div>
-          <div className="text-[11px] text-slate-500">Speculative Control Plane</div>
+          <div className="text-[11px] text-slate-600 dark:text-slate-300">Speculative Control Plane</div>
         </div>
         <nav className="flex-1 space-y-0.5 overflow-y-auto p-2" aria-label="Primary navigation">
           {NAV_ITEMS.filter((i) => !i.req || can(i.req)).map(({ to, label, Icon }) => (
@@ -66,7 +66,7 @@ export function Layout({ children }: { children: ReactNode }) {
                 `flex items-center gap-2.5 rounded px-2.5 py-1.5 text-sm transition ${
                   isActive
                     ? "bg-sky-100 font-medium text-sky-900 dark:bg-sky-950 dark:text-sky-200"
-                    : "text-slate-600 hover:bg-slate-100 dark:text-slate-400 dark:hover:bg-slate-800"
+                    : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800"
                 }`
               }
             >
@@ -76,28 +76,28 @@ export function Layout({ children }: { children: ReactNode }) {
           ))}
         </nav>
         <div className="border-t border-slate-200 p-3 text-xs dark:border-slate-800">
-          <div className="truncate font-mono text-[11px] text-slate-700 dark:text-slate-300">
+          <div className="truncate font-mono text-[11px] text-slate-700 dark:text-slate-200">
             {session?.email}
           </div>
-          <div className="mb-2 font-mono text-[10px] uppercase text-slate-500">
+          <div className="mb-2 font-mono text-[10px] uppercase text-slate-600 dark:text-slate-300">
             role: {session?.role}
           </div>
           <div className="flex items-center justify-between gap-2">
             <button
               type="button"
               onClick={toggleTheme}
-              aria-label="Toggle color theme"
-              className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] dark:border-slate-700"
+              aria-label={dark ? "Light theme" : "Dark theme"}
+              className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] text-slate-700 dark:border-slate-600 dark:text-slate-200"
             >
-              {dark ? <Sun className="h-3 w-3" /> : <Moon className="h-3 w-3" />}
+              {dark ? <Sun className="h-3 w-3" aria-hidden="true" /> : <Moon className="h-3 w-3" aria-hidden="true" />}
               {dark ? "Light" : "Dark"}
             </button>
             <button
               type="button"
               onClick={() => void logout()}
-              className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] dark:border-slate-700"
+              className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-[11px] text-slate-700 dark:border-slate-600 dark:text-slate-200"
             >
-              <LogOut className="h-3 w-3" />
+              <LogOut className="h-3 w-3" aria-hidden="true" />
               Sign out
             </button>
           </div>

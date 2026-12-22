@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Bar,
@@ -24,9 +25,9 @@ import { StatusBadge } from "../components/StatusBadge";
 function Card({ title, value, sub }: { title: string; value: string | number; sub?: string }) {
   return (
     <div className="rounded border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-      <div className="text-[11px] font-medium uppercase tracking-wider text-slate-500">{title}</div>
+      <div className="text-[11px] font-medium uppercase tracking-wider text-slate-600 dark:text-slate-300">{title}</div>
       <div className="mt-1 font-mono text-2xl font-semibold">{value}</div>
-      {sub && <div className="mt-0.5 font-mono text-[11px] text-slate-500">{sub}</div>}
+      {sub && <div className="mt-0.5 font-mono text-[11px] text-slate-600 dark:text-slate-300">{sub}</div>}
     </div>
   );
 }
@@ -35,7 +36,7 @@ function PageHeader({ title, desc }: { title: string; desc: string }) {
   return (
     <div className="mb-5 border-b border-slate-200 pb-3 dark:border-slate-800">
       <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
-      <p className="text-xs text-slate-500">{desc}</p>
+      <p className="text-xs text-slate-600 dark:text-slate-300">{desc}</p>
     </div>
   );
 }
@@ -61,52 +62,53 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-slate-100">
+    <main id="main-content" className="flex min-h-screen items-center justify-center bg-slate-950 p-4 text-slate-100">
       <form
         onSubmit={(e) => void onSubmit(e)}
+        aria-label="Sign in form"
         className="w-full max-w-sm space-y-4 rounded border border-slate-800 bg-slate-900 p-6"
       >
         <div>
-          <div className="font-mono text-xs font-semibold tracking-wider text-sky-400">
+          <div className="font-mono text-xs font-semibold tracking-wider text-sky-300">
             AGENT ENGINE
           </div>
-          <h1 className="mt-1 text-lg font-semibold">Sign in to Control Plane</h1>
-          <p className="text-xs text-slate-400">Tokens remain in memory only; never localStorage.</p>
+          <h1 className="mt-1 text-lg font-semibold text-white">Sign in to Control Plane</h1>
+          <p className="text-xs text-slate-300">Tokens remain in memory only; never localStorage.</p>
         </div>
         {err && (
-          <div role="alert" className="rounded border border-rose-800 bg-rose-950/60 p-2 text-xs text-rose-200">
+          <div role="alert" className="rounded border border-rose-700 bg-rose-950 p-2 text-xs text-rose-100">
             {err}
           </div>
         )}
-        <label className="block text-xs">
+        <label className="block text-xs text-slate-200">
           Email
           <input
             type="email"
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs"
+            className="mt-1 w-full rounded border border-slate-600 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
           />
         </label>
-        <label className="block text-xs">
+        <label className="block text-xs text-slate-200">
           Password
           <input
             type="password"
             required
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 px-3 py-2 font-mono text-xs"
+            className="mt-1 w-full rounded border border-slate-600 bg-slate-950 px-3 py-2 font-mono text-xs text-white"
           />
         </label>
         <button
           type="submit"
           disabled={busy}
-          className="w-full rounded bg-sky-600 px-3 py-2 text-sm font-medium text-white hover:bg-sky-500 disabled:opacity-50"
+          className="w-full rounded bg-sky-700 px-3 py-2 text-sm font-medium text-white hover:bg-sky-600 disabled:opacity-50"
         >
           {busy ? "Authenticating…" : "Sign in"}
         </button>
       </form>
-    </div>
+    </main>
   );
 }
 
@@ -135,7 +137,7 @@ export function OverviewPage() {
       </div>
       <div className="mt-4 grid gap-4 lg:grid-cols-2">
         <div className="rounded border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
             Dependency Health
           </h2>
           <div className="space-y-1 font-mono text-xs">
@@ -146,12 +148,12 @@ export function OverviewPage() {
           </div>
         </div>
         <div className="rounded border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
-          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-300">
             Recent Executions
           </h2>
           <div className="space-y-1.5 text-xs">
             {(ov?.recent_executions || []).length === 0 ? (
-              <div className="text-slate-500">No executions yet.</div>
+              <div className="text-slate-600 dark:text-slate-300">No executions yet.</div>
             ) : (
               (ov?.recent_executions || []).map((e: any) => (
                 <div key={e.id} className="flex items-center justify-between font-mono text-[11px]">
@@ -193,7 +195,7 @@ export function WorkflowsPage() {
           id="exec-policy"
           value={mode}
           onChange={(e) => setMode(e.target.value)}
-          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs"
+          className="rounded border border-slate-700 bg-slate-900 px-2 py-1 font-mono text-xs text-slate-100"
         >
           <option value="sequential">sequential</option>
           <option value="parallel">parallel</option>
@@ -244,49 +246,205 @@ export function WorkflowsPage() {
   );
 }
 
+const SAMPLE_FIXTURES: Record<string, { label: string; dataset_name: string; rows: Array<Record<string, unknown>> }> = {
+  missing_b: {
+    label: "Missing B (A=10, B=null, C=0, D=25)",
+    dataset_name: "fixture_missing_b",
+    rows: [
+      { id: "A", amount: 10 },
+      { id: "B", amount: null },
+      { id: "C", amount: 0 },
+      { id: "D", amount: 25 },
+    ],
+  },
+  missing_d: {
+    label: "Missing D (A=10, B=0, C=0, D=null)",
+    dataset_name: "fixture_missing_d",
+    rows: [
+      { id: "A", amount: 10 },
+      { id: "B", amount: 0 },
+      { id: "C", amount: 0 },
+      { id: "D", amount: null },
+    ],
+  },
+};
+
 export function PlannerPage() {
-  const [objective, setObjective] = useState("Inspect sample dataset schema and detect anomalies");
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const [fixtureKey, setFixtureKey] = useState<string>("missing_b");
+  const [datasetId, setDatasetId] = useState<string>(() => `fx-${Date.now()}`);
+  const [objective, setObjective] = useState(
+    "Create a single-node workflow using tool 'data.inspect_schema' (side_effect_class='read_only', dependencies=[]) to inspect the dataset and identify missing amounts. Treat 0 as present."
+  );
+  const [execPolicy, setExecPolicy] = useState<string>("sequential");
   const [plan, setPlan] = useState<any>(null);
+  const [savedWf, setSavedWf] = useState<{ id: string; version_id: string; latest_version: number; dag_hash: string } | null>(null);
   const [err, setErr] = useState<string | null>(null);
+
+  const selectedFixture = SAMPLE_FIXTURES[fixtureKey];
+
   const planMut = useMutation({
-    mutationFn: () =>
-      apiFetch<any>("/api/v1/workflows/plan", {
+    mutationFn: () => {
+      setSavedWf(null);
+      return apiFetch<any>("/api/v1/workflows/plan", {
         method: "POST",
-        body: JSON.stringify({ objective, max_replans: 2, max_planning_tokens: 8000 }),
-      }),
+        body: JSON.stringify({
+          objective: `${objective} Dataset identifier: ${datasetId}.`,
+          max_replans: 2,
+          max_planning_tokens: 8000,
+        }),
+      });
+    },
     onSuccess: (d) => {
       setErr(null);
       setPlan(d);
     },
     onError: (e) => setErr(e instanceof Error ? e.message : "Planning failed"),
   });
+
+  const saveMut = useMutation({
+    mutationFn: () => {
+      const wfName = `${plan.dag.workflow_name}_${datasetId}`.slice(0, 120);
+      return apiFetch<any>("/api/v1/workflows", {
+        method: "POST",
+        body: JSON.stringify({
+          name: wfName,
+          description: `Generated by ${plan.model || "ollama"} for fixture ${datasetId}`,
+          dag: plan.dag,
+        }),
+      });
+    },
+    onSuccess: (d) => {
+      setErr(null);
+      setSavedWf({
+        id: d.id,
+        version_id: d.version_id,
+        latest_version: d.latest_version,
+        dag_hash: d.dag_hash,
+      });
+      void qc.invalidateQueries({ queryKey: ["workflows"] });
+    },
+    onError: (e) => setErr(e instanceof Error ? e.message : "Save workflow failed"),
+  });
+
+  const startMut = useMutation({
+    mutationFn: () =>
+      apiFetch<any>("/api/v1/executions", {
+        method: "POST",
+        headers: { "Idempotency-Key": `planner-${datasetId}-${Date.now()}` },
+        body: JSON.stringify({
+          workflow_id: savedWf!.id,
+          workflow_version_id: savedWf!.version_id,
+          mode: execPolicy,
+          root_input: selectedFixture
+            ? { dataset_name: datasetId, rows: selectedFixture.rows }
+            : { dataset_name: datasetId },
+        }),
+      }),
+    onSuccess: (d) => {
+      setErr(null);
+      void qc.invalidateQueries({ queryKey: ["executions"] });
+      navigate(`/executions?selected=${encodeURIComponent(d.id)}`);
+    },
+    onError: (e) => setErr(e instanceof Error ? e.message : "Execution start failed"),
+  });
+
   return (
     <div>
       <PageHeader title="AI Planner" desc="Natural-language objective to validated DAG via configured LLM provider (fails closed when disabled)." />
       <div className="space-y-3 rounded border border-slate-800 bg-slate-900 p-4">
-        <label className="block text-xs">
+        <div className="grid gap-3 md:grid-cols-2">
+          <label className="block text-xs text-slate-200">
+            Dataset Fixture
+            <select
+              value={fixtureKey}
+              onChange={(e) => {
+                setFixtureKey(e.target.value);
+                setDatasetId(`fx-${e.target.value}-${Date.now()}`);
+                setSavedWf(null);
+              }}
+              className="mt-1 w-full rounded border border-slate-600 bg-slate-950 p-2 font-mono text-xs text-white"
+            >
+              <option value="none">None (no fixture rows)</option>
+              <option value="missing_b">{SAMPLE_FIXTURES.missing_b.label}</option>
+              <option value="missing_d">{SAMPLE_FIXTURES.missing_d.label}</option>
+            </select>
+          </label>
+          <label className="block text-xs text-slate-200">
+            Dataset Identifier (fresh per run)
+            <input
+              type="text"
+              value={datasetId}
+              onChange={(e) => setDatasetId(e.target.value)}
+              className="mt-1 w-full rounded border border-slate-600 bg-slate-950 p-2 font-mono text-xs text-white"
+            />
+          </label>
+        </div>
+        <label className="block text-xs text-slate-200">
           Workflow Objective
           <textarea
             rows={3}
             value={objective}
             onChange={(e) => setObjective(e.target.value)}
-            className="mt-1 w-full rounded border border-slate-700 bg-slate-950 p-2 font-mono text-xs"
+            className="mt-1 w-full rounded border border-slate-600 bg-slate-950 p-2 font-mono text-xs text-white"
           />
         </label>
-        <button
-          type="button"
-          onClick={() => planMut.mutate()}
-          disabled={planMut.isPending}
-          className="rounded bg-sky-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-500 disabled:opacity-50"
-        >
-          {planMut.isPending ? "Generating plan…" : "Generate Validated Plan"}
-        </button>
-        {err && <div role="alert" className="rounded border border-amber-700 bg-amber-950/60 p-2 text-xs text-amber-200">{err}</div>}
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => planMut.mutate()}
+            disabled={planMut.isPending}
+            className="rounded bg-sky-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-sky-600 disabled:opacity-50"
+          >
+            {planMut.isPending ? "Generating plan…" : "Generate Validated Plan"}
+          </button>
+          {plan?.accepted && plan?.dag && (
+            <button
+              type="button"
+              onClick={() => saveMut.mutate()}
+              disabled={saveMut.isPending}
+              className="rounded bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
+            >
+              {saveMut.isPending ? "Saving…" : "Save Plan as Workflow"}
+            </button>
+          )}
+          {savedWf && (
+            <>
+              <select
+                aria-label="Run policy"
+                value={execPolicy}
+                onChange={(e) => setExecPolicy(e.target.value)}
+                className="rounded border border-slate-600 bg-slate-950 px-2 py-1 font-mono text-xs text-white"
+              >
+                <option value="sequential">sequential</option>
+                <option value="parallel">parallel</option>
+                <option value="speculative_fixed">speculative_fixed</option>
+                <option value="speculative_confidence">speculative_confidence</option>
+                <option value="speculative_adaptive">speculative_adaptive</option>
+              </select>
+              <button
+                type="button"
+                onClick={() => startMut.mutate()}
+                disabled={startMut.isPending}
+                className="rounded bg-indigo-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-600 disabled:opacity-50"
+              >
+                {startMut.isPending ? "Starting…" : "Start Saved Version"}
+              </button>
+            </>
+          )}
+        </div>
+        {err && <div role="alert" className="rounded border border-amber-700 bg-amber-950 p-2 text-xs text-amber-100">{err}</div>}
         {plan && (
           <div className="space-y-3 pt-2">
-            <div className="font-mono text-xs">
-              accepted={String(plan.accepted)} | tokens={plan.total_tokens} | revisions={plan.revisions?.length ?? 0}
+            <div className="font-mono text-xs text-slate-200" data-testid="plan-meta">
+              accepted={String(plan.accepted)} | model={plan.model || "n/a"} | tokens={plan.total_tokens} | revisions={plan.revisions?.length ?? 0} | dag_hash={String(plan.dag_hash || "").slice(0, 16)}
             </div>
+            {savedWf && (
+              <div className="rounded border border-emerald-800 bg-emerald-950/60 p-2 font-mono text-xs text-emerald-100" data-testid="saved-version-meta">
+                Saved workflow={savedWf.id} | version_id={savedWf.version_id} (v{savedWf.latest_version})
+              </div>
+            )}
             {plan.dag?.nodes && <DagViewer nodes={plan.dag.nodes as DagNodeItem[]} />}
           </div>
         )}
@@ -298,18 +456,29 @@ export function PlannerPage() {
 export function ExecutionsPage() {
   const { can } = useAuth();
   const qc = useQueryClient();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { data } = useQuery({
     queryKey: ["executions"],
     queryFn: () => apiFetch<{ items: any[] }>("/api/v1/executions"),
   });
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(() => searchParams.get("selected"));
   const [streamEvents, setStreamEvents] = useState<StreamExecutionEvent[]>([]);
   const [sseStatus, setSseStatus] = useState<"idle" | "connected" | "error">("idle");
-  const { data: detail } = useQuery({
+  const { data: detail, refetch: refetchDetail } = useQuery({
     queryKey: ["exec", selectedId],
     enabled: Boolean(selectedId),
     queryFn: () => apiFetch<any>(`/api/v1/executions/${selectedId}`),
+    refetchInterval: (q) => {
+      const st = (q.state.data as any)?.status;
+      return st && ["committed", "failed", "cancelled", "compensated"].includes(st) ? false : 1500;
+    },
   });
+  useEffect(() => {
+    const paramId = searchParams.get("selected");
+    if (paramId && paramId !== selectedId) {
+      setSelectedId(paramId);
+    }
+  }, [searchParams, selectedId]);
   useEffect(() => {
     if (!selectedId) {
       setStreamEvents([]);
@@ -327,21 +496,28 @@ export function ExecutionsPage() {
         lastId = res.lastId;
         setStreamEvents((prev) => mergeOrderedEvents(prev, res.events, 200));
         setSseStatus("connected");
+        if (res.events.some((ev) => ev.event_type === "execution.committed" || ev.event_type === "worker.task_failed")) {
+          void refetchDetail();
+          void qc.invalidateQueries({ queryKey: ["executions"] });
+        }
       } catch {
         if (!cancelled) setSseStatus("error");
       }
     }
     void pollSse();
-    const timer = window.setInterval(() => void pollSse(), 5000);
+    const timer = window.setInterval(() => void pollSse(), 1500);
     return () => {
       cancelled = true;
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [selectedId]);
+  }, [selectedId, refetchDetail, qc]);
   const cancelMut = useMutation({
     mutationFn: (id: string) => apiFetch(`/api/v1/executions/${id}/cancel`, { method: "POST" }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ["executions"] }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["executions"] });
+      void refetchDetail();
+    },
   });
   const stopMut = useMutation({
     mutationFn: () => apiFetch("/api/v1/executions/emergency-stop", { method: "POST" }),
@@ -358,7 +534,7 @@ export function ExecutionsPage() {
               stopMut.mutate();
             }
           }}
-          className="mb-3 rounded border border-rose-700 bg-rose-950 px-3 py-1 text-xs text-rose-200 hover:bg-rose-900"
+          className="mb-3 rounded border border-rose-700 bg-rose-950 px-3 py-1 text-xs text-rose-100 hover:bg-rose-900"
         >
           Emergency Stop
         </button>
@@ -369,8 +545,11 @@ export function ExecutionsPage() {
             <button
               key={e.id}
               type="button"
-              onClick={() => setSelectedId(e.id)}
-              className="flex w-full items-center justify-between rounded border border-slate-800 bg-slate-900 p-2.5 text-left font-mono text-xs hover:border-sky-600"
+              onClick={() => {
+                setSelectedId(e.id);
+                setSearchParams({ selected: e.id });
+              }}
+              className="flex w-full items-center justify-between rounded border border-slate-800 bg-slate-900 p-2.5 text-left font-mono text-xs text-slate-100 hover:border-sky-600"
             >
               <span className="truncate">{e.id.slice(0, 14)} · {e.mode}</span>
               <StatusBadge state={e.status} />
@@ -378,34 +557,47 @@ export function ExecutionsPage() {
           ))}
         </div>
         {detail && (
-          <div className="space-y-2 rounded border border-slate-800 bg-slate-900 p-3 text-xs">
+          <div className="space-y-2 rounded border border-slate-800 bg-slate-900 p-3 text-xs text-slate-100" data-testid="execution-detail">
             <div className="flex items-center justify-between">
               <div className="font-mono">Execution: {detail.id}</div>
-              <span className="font-mono text-[10px] text-slate-400">SSE: {sseStatus}</span>
+              <span className="font-mono text-[10px] text-slate-300" data-testid="sse-status">SSE: {sseStatus}</span>
+            </div>
+            <div className="font-mono text-[10px] text-slate-300" data-testid="execution-version">
+              version_id: {detail.workflow_version_id}
             </div>
             <div className="flex items-center gap-2">
               <StatusBadge state={detail.status} />
               <button
                 type="button"
                 onClick={() => cancelMut.mutate(detail.id)}
-                className="rounded border border-amber-700 px-2 py-0.5 text-[11px] text-amber-300"
+                className="rounded border border-amber-600 px-2 py-0.5 text-[11px] text-amber-200"
               >
                 Cancel
               </button>
             </div>
             {(detail.tasks || []).map((t: any) => (
-              <div key={t.node_id} className="flex items-center justify-between border-t border-slate-800 pt-1.5 font-mono text-[11px]">
-                <span>{t.node_id}</span>
-                <StatusBadge state={t.state} />
+              <div key={t.node_id} className="space-y-1 border-t border-slate-800 pt-1.5 font-mono text-[11px]">
+                <div className="flex items-center justify-between">
+                  <span>{t.node_id}</span>
+                  <StatusBadge state={t.state} />
+                </div>
+                {t.output && (
+                  <pre
+                    data-testid={`task-output-${t.node_id}`}
+                    className="max-h-48 overflow-auto rounded border border-slate-700 bg-slate-950 p-2 text-[10px] text-emerald-200"
+                  >
+                    {JSON.stringify(t.output, null, 2)}
+                  </pre>
+                )}
               </div>
             ))}
             <div className="border-t border-slate-800 pt-2">
-              <div className="mb-1 font-mono text-[10px] uppercase text-slate-400">
+              <div className="mb-1 font-mono text-[10px] uppercase text-slate-300" data-testid="event-stream-count">
                 Event Stream ({streamEvents.length})
               </div>
-              <div className="max-h-40 space-y-1 overflow-y-auto font-mono text-[10px] text-slate-300">
+              <div className="max-h-48 space-y-1 overflow-y-auto font-mono text-[10px] text-slate-200" data-testid="event-stream-list">
                 {streamEvents.length === 0 ? (
-                  <div className="text-slate-500">No events received yet.</div>
+                  <div className="text-slate-300">No events received yet.</div>
                 ) : (
                   streamEvents.map((ev) => (
                     <div key={ev.seq}>
@@ -462,7 +654,7 @@ export function ApprovalsPage() {
           <div key={a.id} className="flex flex-wrap items-center justify-between gap-2 rounded border border-slate-800 bg-slate-900 p-3 text-xs">
             <div className="font-mono">
               <div>{a.tool_name} ({a.node_id}) — <span className="text-slate-400">{a.status}</span></div>
-              <div className="text-[10px] text-slate-500">args_sha256: {String(a.args_sha256).slice(0, 20)}…</div>
+              <div className="text-[10px] text-slate-300">args_sha256: {String(a.args_sha256).slice(0, 20)}…</div>
             </div>
             {a.status === "pending" && (
               <div className="flex gap-2">
@@ -500,7 +692,7 @@ export function RecoveryPage() {
       <div className="grid gap-4 lg:grid-cols-2">
         <div className="rounded border border-slate-800 bg-slate-900 p-3 text-xs">
           <h2 className="mb-2 font-semibold uppercase tracking-wider text-slate-400">Attention Tasks</h2>
-          {(data?.attention_tasks || []).length === 0 ? <div className="text-slate-500">None.</div> : (
+          {(data?.attention_tasks || []).length === 0 ? <div className="text-slate-300">None.</div> : (
             (data?.attention_tasks || []).map((t) => (
               <div key={`${t.execution_id}-${t.node_id}`} className="flex justify-between border-t border-slate-800 py-1.5 font-mono text-[11px]">
                 <span>{t.node_id}</span>
@@ -540,7 +732,7 @@ export function ToolsPage() {
           <div key={t.name} className="rounded border border-slate-800 bg-slate-900 p-3 text-xs">
             <div className="font-mono font-semibold">{t.name} v{t.version}</div>
             <div className="text-slate-400">{t.description}</div>
-            <div className="mt-1 font-mono text-[10px] text-slate-500">
+            <div className="mt-1 font-mono text-[10px] text-slate-300">
               {t.side_effect_class} | approval={String(t.requires_approval)} | fp={String(t.fingerprint).slice(0, 12)}
             </div>
           </div>

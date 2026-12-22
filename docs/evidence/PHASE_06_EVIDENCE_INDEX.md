@@ -25,6 +25,13 @@
 | Worker-Kill & Load Test | `reports/prompt10_worker_kill_and_load.json` | Takeover **`223.42 ms`**, stale fence blocked; `20` exec+SSE+cancel load **`6.92 exec/s`**, `0` errors |
 | Live Ollama `qwen3:8b` 5-Policy Bench | `benchmarks/raw/prompt10_live_ollama_5policy_{trials,summary}.jsonl` | **`50/50` trials (`100%` valid & correctness-equivalent)**; shared plan `1,088.85 ± 26.82 ms` |
 | Sanitized Evidence Archive | `reports/phase6_evidence_bundle.zip` *(gitignored)* | `43` files, `734,940` bytes, SHA-256 `5bcb2eb9293c21c9be20da07b6339da739bccda022d131bc6968bf73514beaf2` |
+| Prompt 11 Single-Trace Live E2E | `reports/prompt11_browser_correlation.json`, `reports/prompt11_diagnostic_before_fix.json` | **`3/3` Playwright PASS** (`missing_b` → `["B"]`, reload, `missing_d` → `["D"]`, cross-tenant `404`, `task_always_eager: false`) + redacted pre-fix `503` diagnostic |
+| Prompt 11 Axe & Screenshots | `reports/axe_{login,overview}.json`, `reports/screenshots/p11_*.png` | **`0` violations** total (15 serious + 4 moderate fixed!) + 9 real PNG screenshots |
+| Prompt 11 Sustained Soak | `reports/prompt11_soak_results.json` | **`40/40` completed**, `7.49 req/s` / `7.49 complete/s`, `0` errors, `post_load_readiness_ok=true` |
+| Prompt 11 Live 300-Trial Bench | `benchmarks/raw/prompt11_live_300_{trials,summary}.jsonl`, `prompt11_live_300_meta.json` | **`300/300` rows, `100%` completion & correctness**, **`+86.05 ± 29.51 ms` E2E** / `0.0` short waste |
+| Prompt 11 Post-Rebuild Trivy & npm | `reports/trivy_{api_p11,frontend_p11}.json`, `reports/npm_audit_prompt11.json` | **`0` vulnerabilities** on rebuilt `api`, `frontend`, and `npm audit` |
+| Prompt 11 External Evidence Archive | `E:\phase6_prompt11_evidence.zip` *(outside repo; Prompt 10 zip preserved)* | `36` files, `489,038` bytes, SHA-256 `6a95735732ab8ebbc3ab5a708d1ac369e5ea82d2ced7fbc8c511653718f905a8` |
+| Prompt 11 Spec | `docs/development/Prompt_11_End_to_End_Verification.md` | Persisted Prompt 11 specification |
 | Prompt 10 Spec | `docs/development/Prompt_10_Phase_6_Integration.md` | Persisted Prompt 10 12-priority specification |
 | Prompt 9 Spec | `docs/development/Prompt_09_Phase_6_Runtime_Verification.md` | Persisted Prompt 9 requirements |
 | Prompt 8 Spec | `docs/development/Prompt_08_Phase_6_Closure.md` | Persisted continuation & verification requirements |

@@ -2,7 +2,7 @@
 
 **Speculative Planning and Transactional Recovery**
 
-Status: Prompt 10 verified (`0` npm vulns, Trivy `0` vulns on all 4 images, Scout `0C/0H/0M/0L`, ZAP baseline `FAIL-NEW: 0`, Playwright `2/2` + `6` screenshots + axe `0` critical, worker-kill `223.42ms`, load `6.92 exec/s` `0` errors, live Ollama 5-policy `50/50` equiv., `118/118` backend `93.68%` stmts/`82.10%` br, Prompt 9 early-commit **`+120.63 ± 18.35 ms`**) | Type: B.Tech final-year major project
+Status: Prompt 11 verified (single-trace live browser→Ollama→Celery→Tool Gateway→PG→SSE→reload PASS, `0` axe violations, `40/40` soak `7.49 exec/s` `0` errors, live `300/300` Ollama 5-policy bench **`+86.05 ± 29.51 ms` E2E** / `0.0` short waste, `118/118` backend `91.60%` stmts/`78.29%` br, Vitest v5 `20/20` `85.11%` stmts/`87.43%` lines, Trivy `0` & `npm audit` `0`) | Type: B.Tech final-year major project
 
 > **Documentation:** [ARCHITECTURE.md](ARCHITECTURE.md) | [SECURITY.md](SECURITY.md) | [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | [PROGRESS.md](PROGRESS.md) | [TESTING.md](TESTING.md) | [RESEARCH.md](RESEARCH.md) | [BENCHMARKS.md](BENCHMARKS.md) | [CHANGELOG.md](CHANGELOG.md) | [ADRs](docs/adr/)
 

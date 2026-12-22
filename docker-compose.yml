@@ -87,6 +87,12 @@ services:
       POSTGRES_HOST: postgres
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-agent_engine_app}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@postgres:5432/${POSTGRES_DB:-agent_engine}
       REDIS_URL: redis://:${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}@redis:6379/0
+      LLM_PROVIDER: ${LLM_PROVIDER_API:-ollama}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL_API:-http://host.docker.internal:11434}
+      OLLAMA_DEFAULT_MODEL: ${OLLAMA_DEFAULT_MODEL:-qwen3:8b}
+      LLM_MAX_CONCURRENT_LOCAL: ${LLM_MAX_CONCURRENT_LOCAL:-1}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:

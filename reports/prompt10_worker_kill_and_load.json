@@ -1,37 +1,41 @@
 {
   "worker_kill_recovery": {
-    "execution_id": "42b1e316-5493-4b6a-9daf-2ca42f07955c",
-    "attempt_id": "6dcbf731-6f31-46f9-a49b-b36e0f73d64c",
+    "execution_id": "ed4b01fb-89e6-437e-9883-77f57467f726",
+    "attempt_id": "d96e80ee-407c-4daa-800e-5b45fed7daf3",
     "dead_fence": 1,
     "recovery_result": {
       "status": "committed",
-      "attempt_id": "6dcbf731-6f31-46f9-a49b-b36e0f73d64c",
-      "fencing_token": 2
+      "attempt_id": "d96e80ee-407c-4daa-800e-5b45fed7daf3",
+      "fencing_token": 2,
+      "worker_id": "recovery-worker-2",
+      "celery_task_id": null,
+      "tool_name": null,
+      "gateway_decision": "not_applicable"
     },
     "duplicate_result": {
       "status": "skipped_duplicate_or_leased",
-      "attempt_id": "6dcbf731-6f31-46f9-a49b-b36e0f73d64c"
+      "attempt_id": "d96e80ee-407c-4daa-800e-5b45fed7daf3"
     },
     "stale_write_blocked": true,
-    "recovery_ms": 223.42,
+    "recovery_ms": 200.21,
     "passed": true
   },
   "workload_load": {
     "base_url": "http://frontend:8080",
     "requests": 20,
     "concurrency": 5,
-    "wall_seconds": 2.89,
-    "throughput_exec_per_s": 6.92,
+    "wall_seconds": 2.2,
+    "throughput_exec_per_s": 9.1,
     "errors": 0,
     "exec_create_ms": {
-      "mean": 328.84,
-      "p50": 295.89,
-      "p95": 552.69
+      "mean": 309.05,
+      "p50": 245.51,
+      "p95": 592.2
     },
     "sse_stream_ms": {
-      "mean": 25.01,
-      "p50": 17.2,
-      "p95": 57.27
+      "mean": 17.22,
+      "p50": 15.02,
+      "p95": 30.62
     },
     "passed": true
   },

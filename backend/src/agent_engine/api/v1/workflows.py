@@ -120,6 +120,9 @@ async def plan_workflow(
     await session.commit()
     return {
         "accepted": outcome.accepted,
+        "request_id": correlation_id_ctx.get(),
+        "provider": provider.provider_name,
+        "model": provider.model_name,
         "dag": dag_dict,
         "dag_hash": dag_hash,
         "validation": validation,

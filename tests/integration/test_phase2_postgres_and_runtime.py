@@ -192,12 +192,17 @@ async def test_auth_lifecycle_rotation_reuse_lockout_and_cross_tenant_isolation(
             )
         ).status_code == 404
 
-        # SQL injection attempt in query filter safely returns 0 items.
+        # SQL injection attempt is rejected at strict allowlist validation (422) before SQL;
+        # a valid-format unknown status safely returns 0 items via parameterized query.
         sqli = await client.get(
             "/api/v1/executions?status=' OR '1'='1", headers=_auth_headers(token_a)
         )
-        assert sqli.status_code == 200
-        assert sqli.json()["total"] == 0
+        assert sqli.status_code == 422
+        unknown_status = await client.get(
+            "/api/v1/executions?status=nonexistent_status", headers=_auth_headers(token_a)
+        )
+        assert unknown_status.status_code == 200
+        assert unknown_status.json()["total"] == 0
 
         # Refresh rotation + reuse detection revokes entire token family.
         rot = await client.post("/api/v1/auth/refresh", json={"refresh_token": refresh_a})

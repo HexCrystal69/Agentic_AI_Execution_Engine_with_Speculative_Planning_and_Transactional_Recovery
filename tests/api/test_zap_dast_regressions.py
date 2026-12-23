@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import secrets
-
 from collections.abc import AsyncIterator
 
 from fastapi.testclient import TestClient

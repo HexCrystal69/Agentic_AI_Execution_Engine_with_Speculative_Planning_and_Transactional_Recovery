@@ -18,6 +18,34 @@ jobs:
     name: Backend Lint, Typecheck, Security & Tests (Python 3.12)
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: agent_engine_ci
+          POSTGRES_USER: agent_engine_ci
+          POSTGRES_PASSWORD: ci_ephemeral_password_only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U agent_engine_ci -d agent_engine_ci"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+      redis:
+        image: redis:8-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd="redis-cli ping"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=5
+    env:
+      APP_ENV: test
+      DATABASE_URL: postgresql+psycopg://agent_engine_ci:ci_ephemeral_password_only@127.0.0.1:5432/agent_engine_ci
+      TEST_DATABASE_URL: postgresql+psycopg://agent_engine_ci:ci_ephemeral_password_only@127.0.0.1:5432/agent_engine_ci
+      REDIS_URL: redis://127.0.0.1:6379/0
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,8 +80,11 @@ jobs:
       - name: Dependency vulnerability scan (pip-audit)
         run: pip-audit --strict -r requirements/runtime.lock.txt
 
-      - name: Run unit, property-based, and API tests with coverage
-        run: pytest -m "unit or api" --cov=agent_engine --cov-report=term-missing --cov-fail-under=85
+      - name: Run Alembic database migrations
+        run: alembic upgrade head
+
+      - name: Run full test suite (unit, API, property-based, and integration) with branch coverage
+        run: pytest --cov=agent_engine --cov-branch --cov-report=term-missing --cov-fail-under=85
 
   container-build-check:
     name: Docker Image Build Check

@@ -53,7 +53,7 @@ def compute_backoff_seconds(
     """Jittered exponential backoff bounded to [0, max_seconds]."""
     exp = min(base_seconds * (2 ** max(attempt_no - 1, 0)), max_seconds)
     rng = random.Random(seed) if seed is not None else random.SystemRandom()  # noqa: S311  # nosec B311 - retry jitter, not crypto
-    return exp * (0.5 + 0.5 * rng.random())
+    return float(exp * (0.5 + 0.5 * rng.random()))
 
 
 class DurableDagRuntime:
